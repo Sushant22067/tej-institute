@@ -1,0 +1,219 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+:root {
+  --background: #ffffff;
+  --foreground: #172033;
+
+  --tej-blue: #075b9f;
+  --tej-blue-dark: #06477d;
+  --tej-blue-light: #eaf5fc;
+
+  --tej-red: #f20d16;
+  --tej-red-dark: #c90810;
+
+  --tej-navy: #061a2d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family:
+    Arial,
+    Helvetica,
+    sans-serif;
+}
+
+body,
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+button,
+a,
+select,
+input,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  text-decoration: none;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+::selection {
+  background: var(--tej-blue);
+  color: white;
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #94a3b8;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--tej-blue);
+}
+
+/* =========================================================
+   TEJ CENTRE MAP
+========================================================= */
+
+.tej-map-marker-wrapper {
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.tej-map-marker {
+  position: relative;
+  width: 34px;
+  height: 46px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  transition: transform 0.25s ease;
+}
+
+.tej-map-marker::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px 999px 999px 0;
+  background: #2563eb;
+  transform: rotate(-45deg);
+  box-shadow:
+    0 8px 18px rgba(37, 99, 235, 0.35);
+}
+
+.tej-map-marker-dot {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: white;
+}
+
+.tej-map-marker-active {
+  transform: scale(1.18);
+}
+
+.tej-map-marker-active::before {
+  background: #0f172a;
+  box-shadow:
+    0 10px 25px rgba(15, 23, 42, 0.35);
+}
+
+
+/* =========================================================
+   MAP POPUP
+========================================================= */
+
+.leaflet-popup-content-wrapper {
+  border-radius: 16px !important;
+  box-shadow:
+    0 15px 40px rgba(15, 23, 42, 0.16) !important;
+}
+
+.leaflet-popup-content {
+  margin: 16px !important;
+}
+
+.leaflet-popup-tip {
+  box-shadow: none !important;
+}
+
+.tej-map-popup {
+  min-width: 220px;
+}
+
+.tej-map-popup-label {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #64748b;
+}
+
+.tej-map-popup-title {
+  margin-top: 5px;
+  font-size: 18px;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.tej-map-popup-address {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #64748b;
+}
+
+.tej-map-popup-button {
+  display: inline-flex;
+  margin-top: 13px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: #2563eb;
+  color: white !important;
+  text-decoration: none !important;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.tej-map-popup-button:hover {
+  background: #1d4ed8;
+}
+
+
+/* =========================================================
+   LEAFLET CONTROLS
+========================================================= */
+
+.leaflet-control-zoom {
+  border: 0 !important;
+  box-shadow:
+    0 8px 24px rgba(15, 23, 42, 0.14) !important;
+}
+
+.leaflet-control-zoom a {
+  border: 0 !important;
+  color: #0f172a !important;
+  font-weight: 800 !important;
+}
+
+.leaflet-control-attribution {
+  font-size: 8px !important;
+  background: rgba(255,255,255,0.8) !important;
+}

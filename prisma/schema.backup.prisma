@@ -1,0 +1,832 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/*
+|--------------------------------------------------------------------------
+| USER / AUTHENTICATION
+|--------------------------------------------------------------------------
+*/
+
+model User {
+  id           String        @id @default(cuid())
+
+  name         String?
+  mobile       String        @unique
+  email        String?       @unique
+
+  passwordHash String?
+
+  role         UserRole      @default(RESOURCE_USER)
+  status       AccountStatus @default(ACTIVE)
+
+  city         String?
+  className    String?
+  examGoal     String?
+
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  studentProfile StudentProfile?
+  parentProfile  ParentProfile?
+  facultyProfile FacultyProfile?
+
+  sessions Session[]
+
+  enquiriesAssigned Enquiry[] @relation("EnquiryAssignedTo")
+
+  resourceActivities ResourceActivity[]
+
+  @@index([role])
+  @@index([status])
+  @@index([email])
+  @@index([mobile])
+}
+
+/*
+|--------------------------------------------------------------------------
+| STUDENT
+|--------------------------------------------------------------------------
+*/
+
+model StudentProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+
+  studentCode String?  @unique
+
+  dateOfBirth DateTime?
+  gender      String?
+
+  centreId    String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(
+    fields: [userId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  centre Centre? @relation(
+    fields: [centreId],
+    references: [id],
+    onDelete: SetNull
+  )
+
+  parentLinks ParentStudent[]
+
+  attendance Attendance[]
+
+  enrollments Enrollment[]
+
+  results Result[]
+
+  assignments StudentAssignment[]
+
+  @@index([centreId])
+}
+
+/*
+|--------------------------------------------------------------------------
+| PARENT
+|--------------------------------------------------------------------------
+*/
+
+model ParentProfile {
+  id         String   @id @default(cuid())
+
+  userId     String   @unique
+
+  occupation String?
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(
+    fields: [userId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  children ParentStudent[]
+}
+
+/*
+|--------------------------------------------------------------------------
+| PARENT -> STUDENT
+|--------------------------------------------------------------------------
+*/
+
+model ParentStudent {
+  id           String @id @default(cuid())
+
+  parentId     String
+  studentId    String
+
+  relationship String?
+
+  createdAt    DateTime @default(now())
+
+  parent ParentProfile @relation(
+    fields: [parentId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  student StudentProfile @relation(
+    fields: [studentId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  @@unique([parentId, studentId])
+
+  @@index([parentId])
+  @@index([studentId])
+}
+
+/*
+|--------------------------------------------------------------------------
+| FACULTY
+|--------------------------------------------------------------------------
+*/
+
+model FacultyProfile {
+  id           String   @id @default(cuid())
+
+  userId       String   @unique
+
+  employeeCode String?  @unique
+
+  designation  String?
+
+  bio          String?
+
+  photoUrl     String?
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(
+    fields: [userId],
+    references: [id],
+    onDelete: Cascade
+  )
+}
+
+/*
+|--------------------------------------------------------------------------
+| SESSIONS
+|--------------------------------------------------------------------------
+*/
+
+model Session {
+  id        String   @id @default(cuid())
+
+  tokenHash String   @unique
+
+  userId    String
+
+  expiresAt DateTime
+
+  createdAt DateTime @default(now())
+
+  user User @relation(
+    fields: [userId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/*
+|--------------------------------------------------------------------------
+| OTP
+|--------------------------------------------------------------------------
+*/
+
+model OtpChallenge {
+  id         String   @id @default(cuid())
+
+  mobile     String
+
+  codeHash   String
+
+  purpose    String   @default("REGISTRATION")
+
+  expiresAt  DateTime
+
+  attempts   Int      @default(0)
+
+  verifiedAt DateTime?
+
+  createdAt  DateTime @default(now())
+
+  @@index([mobile])
+  @@index([purpose])
+  @@index([expiresAt])
+  @@index([mobile, purpose])
+}
+
+/*
+|--------------------------------------------------------------------------
+| COURSES
+|--------------------------------------------------------------------------
+*/
+
+model Course {
+  id          String   @id @default(cuid())
+
+  name        String
+
+  slug        String   @unique
+
+  description String?
+
+  active      Boolean  @default(true)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subjects    Subject[]
+
+  batches     Batch[]
+
+  resources   Resource[]
+
+  @@index([active])
+}
+
+/*
+|--------------------------------------------------------------------------
+| SUBJECTS
+|--------------------------------------------------------------------------
+*/
+
+model Subject {
+  id       String   @id @default(cuid())
+
+  name     String
+
+  slug     String
+
+  courseId String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course Course @relation(
+    fields: [courseId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  chapters Chapter[]
+
+  assignments Assignment[]
+
+  tests Test[]
+
+  @@unique([courseId, slug])
+
+  @@unique([courseId, name])
+
+  @@index([courseId])
+}
+
+/*
+|--------------------------------------------------------------------------
+| CHAPTERS
+|--------------------------------------------------------------------------
+*/
+
+model Chapter {
+  id        String   @id @default(cuid())
+
+  number    Int
+
+  title     String
+
+  slug      String
+
+  subjectId String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subject Subject @relation(
+    fields: [subjectId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  resources Resource[]
+
+  @@unique([subjectId, number])
+
+  @@unique([subjectId, slug])
+
+  @@index([subjectId])
+}
+
+/*
+|--------------------------------------------------------------------------
+| BATCHES
+|--------------------------------------------------------------------------
+*/
+
+model Batch {
+  id        String   @id @default(cuid())
+
+  name      String
+
+  courseId  String
+
+  startDate DateTime?
+
+  endDate   DateTime?
+
+  active    Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course Course @relation(
+    fields: [courseId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  enrollments Enrollment[]
+
+  @@index([courseId])
+  @@index([active])
+}
+
+/*
+|--------------------------------------------------------------------------
+| ENROLLMENTS
+|--------------------------------------------------------------------------
+*/
+
+model Enrollment {
+  id        String           @id @default(cuid())
+
+  studentId String
+
+  batchId   String
+
+  status    EnrollmentStatus @default(ACTIVE)
+
+  joinedAt  DateTime         @default(now())
+
+  endedAt   DateTime?
+
+  student StudentProfile @relation(
+    fields: [studentId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  batch Batch @relation(
+    fields: [batchId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  @@unique([studentId, batchId])
+
+  @@index([studentId])
+  @@index([batchId])
+  @@index([status])
+}
+
+/*
+|--------------------------------------------------------------------------
+| ATTENDANCE
+|--------------------------------------------------------------------------
+*/
+
+model Attendance {
+  id        String   @id @default(cuid())
+
+  studentId String
+
+  date      DateTime
+
+  present   Boolean  @default(false)
+
+  remarks   String?
+
+  createdAt DateTime @default(now())
+
+  student StudentProfile @relation(
+    fields: [studentId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  @@unique([studentId, date])
+
+  @@index([studentId])
+  @@index([date])
+}
+
+/*
+|--------------------------------------------------------------------------
+| ASSIGNMENTS
+|--------------------------------------------------------------------------
+*/
+
+model Assignment {
+  id          String   @id @default(cuid())
+
+  title       String
+
+  description String?
+
+  subjectId   String?
+
+  dueDate     DateTime?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subject Subject? @relation(
+    fields: [subjectId],
+    references: [id],
+    onDelete: SetNull
+  )
+
+  submissions StudentAssignment[]
+
+  @@index([subjectId])
+  @@index([dueDate])
+}
+
+/*
+|--------------------------------------------------------------------------
+| STUDENT ASSIGNMENTS
+|--------------------------------------------------------------------------
+*/
+
+model StudentAssignment {
+  id           String           @id @default(cuid())
+
+  studentId    String
+
+  assignmentId String
+
+  status       AssignmentStatus @default(PENDING)
+
+  submittedAt DateTime?
+
+  marks       Float?
+
+  remarks     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  student StudentProfile @relation(
+    fields: [studentId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  assignment Assignment @relation(
+    fields: [assignmentId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  @@unique([studentId, assignmentId])
+
+  @@index([studentId])
+  @@index([assignmentId])
+  @@index([status])
+}
+
+/*
+|--------------------------------------------------------------------------
+| TESTS
+|--------------------------------------------------------------------------
+*/
+
+model Test {
+  id          String     @id @default(cuid())
+
+  title       String
+
+  description String?
+
+  subjectId   String?
+
+  scheduledAt DateTime?
+
+  durationMin Int?
+
+  status      TestStatus @default(UPCOMING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subject Subject? @relation(
+    fields: [subjectId],
+    references: [id],
+    onDelete: SetNull
+  )
+
+  results Result[]
+
+  @@index([subjectId])
+  @@index([scheduledAt])
+  @@index([status])
+}
+
+/*
+|--------------------------------------------------------------------------
+| RESULTS
+|--------------------------------------------------------------------------
+*/
+
+model Result {
+  id         String @id @default(cuid())
+
+  studentId  String
+
+  testId     String
+
+  marks      Float?
+
+  totalMarks Float?
+
+  percentage Float?
+
+  rank       Int?
+
+  remarks    String?
+
+  createdAt  DateTime @default(now())
+
+  student StudentProfile @relation(
+    fields: [studentId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  test Test @relation(
+    fields: [testId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  @@unique([studentId, testId])
+
+  @@index([studentId])
+  @@index([testId])
+}
+
+/*
+|--------------------------------------------------------------------------
+| RESOURCES
+|--------------------------------------------------------------------------
+|
+| Google Drive is the primary storage provider.
+|
+*/
+
+model Resource {
+  id              String          @id @default(cuid())
+
+  title           String
+
+  description     String?
+
+  type            ResourceType
+
+  accessLevel     AccessLevel     @default(ENROLLED_ONLY)
+
+  storageProvider StorageProvider @default(GOOGLE_DRIVE)
+
+  courseId        String
+
+  chapterId       String
+
+  driveFileId     String?
+
+  driveFolderId   String?
+
+  url             String?
+
+  fileName        String?
+
+  fileSize        Int?
+
+  mimeType        String?
+
+  thumbnailUrl    String?
+
+  active          Boolean         @default(true)
+
+  displayOrder    Int             @default(0)
+
+  createdAt       DateTime        @default(now())
+
+  updatedAt       DateTime        @updatedAt
+
+  course Course @relation(
+    fields: [courseId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  chapter Chapter @relation(
+    fields: [chapterId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  activities ResourceActivity[]
+
+  @@index([courseId])
+  @@index([chapterId])
+  @@index([type])
+  @@index([accessLevel])
+  @@index([storageProvider])
+  @@index([active])
+  @@index([createdAt])
+  @@index([driveFileId])
+}
+
+/*
+|--------------------------------------------------------------------------
+| RESOURCE ACTIVITY
+|--------------------------------------------------------------------------
+*/
+
+model ResourceActivity {
+  id         String   @id @default(cuid())
+
+  userId     String
+
+  resourceId String
+
+  accessedAt DateTime @default(now())
+
+  user User @relation(
+    fields: [userId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  resource Resource @relation(
+    fields: [resourceId],
+    references: [id],
+    onDelete: Cascade
+  )
+
+  @@index([userId])
+  @@index([resourceId])
+  @@index([accessedAt])
+}
+
+/*
+|--------------------------------------------------------------------------
+| ENQUIRIES
+|--------------------------------------------------------------------------
+*/
+
+model Enquiry {
+  id           String        @id @default(cuid())
+
+  name         String
+
+  phone        String
+
+  currentClass String?
+
+  course       String?
+
+  target       String?
+
+  status       EnquiryStatus @default(NEW)
+
+  assignedToId String?
+
+  notes        String?
+
+  createdAt    DateTime      @default(now())
+
+  updatedAt    DateTime      @updatedAt
+
+  assignedTo User? @relation(
+    "EnquiryAssignedTo",
+    fields: [assignedToId],
+    references: [id],
+    onDelete: SetNull
+  )
+
+  @@index([status])
+  @@index([assignedToId])
+  @@index([phone])
+  @@index([createdAt])
+}
+
+/*
+|--------------------------------------------------------------------------
+| AUTH RATE LIMITING
+|--------------------------------------------------------------------------
+*/
+
+model AuthRateLimit {
+  id           String    @id
+
+  key          String    @unique
+
+  attempts     Int       @default(0)
+
+  windowStart  DateTime  @default(now())
+
+  blockedUntil DateTime?
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+
+  @@index([blockedUntil])
+  @@index([windowStart])
+}
+
+/*
+|--------------------------------------------------------------------------
+| ENUMS
+|--------------------------------------------------------------------------
+*/
+
+enum UserRole {
+  RESOURCE_USER
+  STUDENT
+  PARENT
+  FACULTY
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum ResourceType {
+  NOTES
+  VIDEO
+  DPP
+  PYQ
+}
+
+enum AccessLevel {
+  PUBLIC
+  LOGIN_REQUIRED
+  ENROLLED_ONLY
+}
+
+enum StorageProvider {
+  GOOGLE_DRIVE
+  SUPABASE
+  LEGACY
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum AssignmentStatus {
+  PENDING
+  SUBMITTED
+  EVALUATED
+}
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  FOLLOW_UP
+  CONVERTED
+  NOT_INTERESTED
+}
+
+enum TestStatus {
+  UPCOMING
+  ACTIVE
+  COMPLETED
+}
