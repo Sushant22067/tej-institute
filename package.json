@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "seed:admin": "tsx prisma/seed.ts"
+    "dev": "cd frontend && next dev",
+    "build": "prisma generate && npm run build --prefix frontend",
+    "start": "npm run start --prefix frontend",
+    "seed:admin": "tsx prisma/seed.ts",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.9.1",
