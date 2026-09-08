@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import ResourceViewer from "@/components/resources/ResourceViewer";
+import ResourceViewer from "@/components/ResourceViewer";
 
 type PageProps = {
   params: Promise<{

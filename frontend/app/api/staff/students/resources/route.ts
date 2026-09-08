@@ -1,20 +1,23 @@
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
-
 import { getCurrentUser } from "@/lib/auth";
 
 export async function GET() {
   try {
-    const user =
-      await getCurrentUser();
+    /*
+     * =====================================================
+     * 1. AUTHENTICATE STUDENT
+     * =====================================================
+     */
+
+    const user = await getCurrentUser();
 
     if (!user) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Authentication required.",
+          message: "Authentication required.",
         },
         {
           status: 401,
@@ -26,8 +29,7 @@ export async function GET() {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Student access required.",
+          message: "Student access required.",
         },
         {
           status: 403,
@@ -35,10 +37,20 @@ export async function GET() {
       );
     }
 
+    /*
+     * =====================================================
+     * 2. GET STUDENT PROFILE
+     * =====================================================
+     */
+
     const student =
       await prisma.studentProfile.findUnique({
         where: {
           userId: user.id,
+        },
+
+        select: {
+          id: true,
         },
       });
 
@@ -46,14 +58,19 @@ export async function GET() {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Student profile not found.",
+          message: "Student profile not found.",
         },
         {
           status: 404,
         }
       );
     }
+
+    /*
+     * =====================================================
+     * 3. GET ACTIVE ENROLLMENTS
+     * =====================================================
+     */
 
     const enrollments =
       await prisma.enrollment.findMany({
@@ -77,35 +94,77 @@ export async function GET() {
           enrollment.batch.courseId
       );
 
+    /*
+     * =====================================================
+     * 4. GET VISIBLE RESOURCES
+     * =====================================================
+     *
+     * A resource is visible when:
+     *
+     * - It is PUBLIC and has no explicit recipients
+     * - It is LOGIN_REQUIRED and has no explicit recipients
+     * - It is ENROLLED_ONLY and the student is enrolled
+     *   AND it has no explicit recipients
+     * - It is explicitly assigned to this student
+     *
+     * Explicit recipient assignments override general access.
+     */
+
     const resources =
       await prisma.resource.findMany({
         where: {
           active: true,
 
           OR: [
+            /*
+             * Public resources with no
+             * explicit student assignments.
+             */
             {
               accessLevel: "PUBLIC",
+
+              recipients: {
+                none: {},
+              },
             },
 
+            /*
+             * Login-required resources with no
+             * explicit student assignments.
+             */
             {
-              accessLevel:
-                "LOGIN_REQUIRED",
+              accessLevel: "LOGIN_REQUIRED",
+
+              recipients: {
+                none: {},
+              },
             },
 
+            /*
+             * Enrolled-only resources available
+             * to students enrolled in the course,
+             * provided there are no explicit recipients.
+             */
             {
-              accessLevel:
-                "ENROLLED_ONLY",
+              accessLevel: "ENROLLED_ONLY",
 
               courseId: {
                 in: enrolledCourseIds,
               },
+
+              recipients: {
+                none: {},
+              },
             },
 
+            /*
+             * Resource explicitly assigned
+             * to this student.
+             */
             {
-              assignments: {
+              recipients: {
                 some: {
-                  studentId:
-                    student.id,
+                  studentId: student.id,
                 },
               },
             },
@@ -137,10 +196,13 @@ export async function GET() {
             },
           },
 
-          assignments: {
+          /*
+           * Return the assignment/recipient record
+           * for the current student only.
+           */
+          recipients: {
             where: {
-              studentId:
-                student.id,
+              studentId: student.id,
             },
 
             select: {
@@ -155,6 +217,7 @@ export async function GET() {
               name: "asc",
             },
           },
+
           {
             createdAt: "desc",
           },
@@ -162,34 +225,14 @@ export async function GET() {
       });
 
     /*
-     * If a resource has explicit assignments,
-     * it must ONLY appear for assigned students.
+     * =====================================================
+     * 5. RETURN RESOURCES
+     * =====================================================
      */
-    const visibleResources =
-      resources.filter(
-        (resource) => {
-          if (
-            resource.assignments.length > 0
-          ) {
-            return true;
-          }
-
-          return (
-            resource.accessLevel ===
-              "PUBLIC" ||
-            resource.accessLevel ===
-              "LOGIN_REQUIRED" ||
-            enrolledCourseIds.includes(
-              resource.courseId
-            )
-          );
-        }
-      );
 
     return NextResponse.json({
       success: true,
-      resources:
-        visibleResources,
+      resources,
     });
   } catch (error) {
     console.error(

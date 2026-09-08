@@ -70,7 +70,7 @@ export async function GET(
         chapter: {
           select: {
             id: true,
-            name: true,
+            title: true,
           },
         },
       },
