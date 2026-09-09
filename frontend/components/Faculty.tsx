@@ -18,7 +18,7 @@ const faculty: FacultyMember[] = [
     designation: "Director & Senior Faculty",
     qualification: "(MSc in Physics)",
     experience: "12+ Years Experience",
-    photo: "/faculty/faculty-1.jpeg",
+    photo: "/Faculty/faculty-1.jpeg",
   },
   {
     name: "Er. Sushant Tej Yadav",
@@ -26,7 +26,7 @@ const faculty: FacultyMember[] = [
     designation: "Faculty of Mathematics",
     qualification: "B.Tech (NIT Srinagar)",
     experience: "3+ Years Experience",
-    photo: "/faculty/faculty-2.jpeg",
+    photo: "/Faculty/faculty-2.jpeg",
   },
   
   {
@@ -35,7 +35,7 @@ const faculty: FacultyMember[] = [
     designation: "Co-Director & Senior Faculty",
     qualification: "(IIT Bombay)",
     experience: "10+ Years Experience",
-    photo: "/faculty/faculty-3.jpeg",
+    photo: "/Faculty/faculty-3.jpeg",
   },
   {
     name: "Dr. Ravindra pratap Yadav (BRP SIR)",
@@ -43,7 +43,7 @@ const faculty: FacultyMember[] = [
     designation: "HOD Biology & Senior Faculty",
     qualification: "(BAMS - Lucknow)",
     experience: "15+ Years Experience",
-    photo: "/faculty/faculty-4.jpeg",
+    photo: "/Faculty/faculty-4.jpeg",
   },
 ];
 
