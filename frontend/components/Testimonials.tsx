@@ -16,9 +16,9 @@ const testimonials = [
   },
 
   {
-    name: "STUDENT NAME 2",
-    category: "NEET Preparation",
-    text: "Write the second student's real experience here.",
+    name: "Anshika Singh",
+    category: "HSC Boards",
+    text: "Tej is great for detailed explanation of each topic in depth with reason.... Basic concepts are crystal clear till last❤️",
     photo: "/testimonials/student-2.jpg",
   },
 

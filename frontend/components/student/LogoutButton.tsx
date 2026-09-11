@@ -1,4 +1,3 @@
-```tsx
 "use client";
 
 import { useState } from "react";
@@ -44,7 +43,7 @@ export default function LogoutButton() {
         );
       }
 
-      router.replace("/login");
+      router.replace("/");
       router.refresh();
     } catch {
       setLoading(false);
@@ -72,4 +71,3 @@ export default function LogoutButton() {
     </button>
   );
 }
-```
