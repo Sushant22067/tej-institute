@@ -1,32 +1,37 @@
-import { NextResponse } from "next/server";
-import {
-  destroySession,
-} from "@/lib/auth";
 
-export async function POST() {
-  try {
-    await destroySession();
+import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 
-    return NextResponse.json({
-      success: true,
-      message:
-        "Logged out successfully.",
-    });
-  } catch (error) {
-    console.error(
-      "Logout error:",
-      error
-    );
+export const runtime = "nodejs";
 
-    return NextResponse.json(
-      {
-        success: false,
-        message:
-          "Unable to logout.",
-      },
-      {
-        status: 500,
-      }
-    );
-  }
+async function logout(request: NextRequest) {
+  const cookieStore = await cookies();
+
+  // Remove the TEJ session cookie.
+  cookieStore.delete("tej_session");
+
+  // Also expire it on the response.
+  const response = NextResponse.redirect(
+    new URL("/login", request.url),
+  );
+
+  response.cookies.set("tej_session", "", {
+    httpOnly: true,
+    secure: process.env.SESSION_COOKIE_SECURE === "true",
+    sameSite: "lax",
+    path: "/",
+    expires: new Date(0),
+  });
+
+  return response;
+}
+
+// Supports direct navigation to the logout URL.
+export async function GET(request: NextRequest) {
+  return logout(request);
+}
+
+// Supports logout forms and POST requests.
+export async function POST(request: NextRequest) {
+  return logout(request);
 }

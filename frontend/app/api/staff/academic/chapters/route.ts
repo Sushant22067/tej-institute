@@ -266,3 +266,108 @@ export async function POST(
     );
   }
 }
+
+
+export async function PATCH(request: Request) {
+  try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: "Authentication required." },
+        { status: 401 }
+      );
+    }
+
+    if (user.role !== "ADMIN" && user.role !== "FACULTY") {
+      return NextResponse.json(
+        { success: false, message: "Staff access required." },
+        { status: 403 }
+      );
+    }
+
+    const body = await request.json();
+    const id = String(body.id || "").trim();
+    const title = String(body.title || "").trim();
+    const subjectId = String(body.subjectId || "").trim();
+    const number = Number(body.number);
+
+    if (
+      !id ||
+      !title ||
+      !subjectId ||
+      !Number.isInteger(number) ||
+      number < 1
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Chapter ID, title, subject and a positive chapter number are required." },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.chapter.findUnique({ where: { id } });
+
+    if (!existing) {
+      return NextResponse.json(
+        { success: false, message: "Chapter not found." },
+        { status: 404 }
+      );
+    }
+
+    const subject = await prisma.subject.findUnique({
+      where: { id: subjectId },
+    });
+
+    if (!subject) {
+      return NextResponse.json(
+        { success: false, message: "Selected subject was not found." },
+        { status: 404 }
+      );
+    }
+
+    const duplicate = await prisma.chapter.findFirst({
+      where: {
+        subjectId,
+        OR: [{ number }, { title }],
+        NOT: { id },
+      },
+    });
+
+    if (duplicate) {
+      return NextResponse.json(
+        { success: false, message: "That chapter number or title already exists in this subject." },
+        { status: 409 }
+      );
+    }
+
+    const chapter = await prisma.chapter.update({
+      where: { id },
+      data: {
+        title,
+        number,
+        subjectId,
+        slug: createSlug(title),
+      },
+      include: {
+        subject: {
+          include: {
+            course: { select: { id: true, name: true } },
+          },
+        },
+        _count: { select: { resources: true } },
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Chapter updated successfully.",
+      chapter,
+    });
+  } catch (error) {
+    console.error("PATCH chapter error:", error);
+    return NextResponse.json(
+      { success: false, message: "Unable to update chapter." },
+      { status: 500 }
+    );
+  }
+}

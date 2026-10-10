@@ -766,3 +766,284 @@ export async function POST(
     );
   }
 }
+
+
+/**
+ * PATCH: edit a student's User and StudentProfile details.
+ * Accepts StudentProfile.id as studentId.
+ */
+export async function PATCH(request: Request) {
+  try {
+    const staff = await getCurrentUser();
+
+    if (!staff) {
+      return NextResponse.json(
+        { success: false, message: "Authentication required." },
+        { status: 401 }
+      );
+    }
+
+    if (!isStaff(staff.role)) {
+      return NextResponse.json(
+        { success: false, message: "Staff access required." },
+        { status: 403 }
+      );
+    }
+
+    const body = await request.json();
+    const studentId = clean(body.studentId);
+    const name = clean(body.name);
+    const mobile = clean(body.mobile).replace(/\s+/g, "");
+    const email = clean(body.email).toLowerCase();
+    const city = clean(body.city);
+    const className = clean(body.className);
+    const examGoal = clean(body.examGoal);
+    const gender = clean(body.gender);
+    const dateOfBirth = clean(body.dateOfBirth);
+    const centreId = clean(body.centreId);
+
+    if (!studentId || !name) {
+      return NextResponse.json(
+        { success: false, message: "Student ID and name are required." },
+        { status: 400 }
+      );
+    }
+
+    if (!/^[0-9]{10,15}$/.test(mobile)) {
+      return NextResponse.json(
+        { success: false, message: "Enter a valid mobile number." },
+        { status: 400 }
+      );
+    }
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json(
+        { success: false, message: "Enter a valid email address." },
+        { status: 400 }
+      );
+    }
+
+    if (gender && !["MALE", "FEMALE", "OTHER"].includes(gender)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid gender." },
+        { status: 400 }
+      );
+    }
+
+    let parsedDob: Date | null = null;
+
+    if (dateOfBirth) {
+      parsedDob = new Date(`${dateOfBirth}T00:00:00.000Z`);
+
+      if (
+        Number.isNaN(parsedDob.getTime()) ||
+        parsedDob.toISOString().slice(0, 10) !== dateOfBirth
+      ) {
+        return NextResponse.json(
+          { success: false, message: "Invalid date of birth." },
+          { status: 400 }
+        );
+      }
+
+      if (parsedDob > new Date()) {
+        return NextResponse.json(
+          { success: false, message: "Date of birth cannot be in the future." },
+          { status: 400 }
+        );
+      }
+    }
+
+    const student = await prisma.studentProfile.findUnique({
+      where: { id: studentId },
+      select: {
+        id: true,
+        userId: true,
+        user: { select: { role: true } },
+      },
+    });
+
+    if (!student || student.user.role !== "STUDENT") {
+      return NextResponse.json(
+        { success: false, message: "Student not found." },
+        { status: 404 }
+      );
+    }
+
+    const duplicate = await prisma.user.findFirst({
+      where: {
+        id: { not: student.userId },
+        OR: [{ mobile }, { email }],
+      },
+      select: { mobile: true, email: true },
+    });
+
+    if (duplicate) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            duplicate.mobile === mobile
+              ? "This mobile number is already registered."
+              : "This email address is already registered.",
+        },
+        { status: 409 }
+      );
+    }
+
+    if (centreId) {
+      const centre = await prisma.centre.findFirst({
+        where: { id: centreId, active: true },
+        select: { id: true },
+      });
+
+      if (!centre) {
+        return NextResponse.json(
+          { success: false, message: "Selected centre was not found or is inactive." },
+          { status: 400 }
+        );
+      }
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const updatedUser = await tx.user.update({
+        where: { id: student.userId },
+        data: {
+          name,
+          mobile,
+          email,
+          city: city || null,
+          className: className || null,
+          examGoal: examGoal || null,
+        },
+      });
+
+      const updatedProfile = await tx.studentProfile.update({
+        where: { id: studentId },
+        data: {
+          gender: gender || null,
+          dateOfBirth: parsedDob,
+          centreId: centreId || null,
+        },
+      });
+
+      return {
+        id: updatedProfile.id,
+        studentCode: updatedProfile.studentCode,
+        name: updatedUser.name,
+        mobile: updatedUser.mobile,
+        email: updatedUser.email,
+        status: updatedUser.status,
+        city: updatedUser.city,
+        className: updatedUser.className,
+        examGoal: updatedUser.examGoal,
+        gender: updatedProfile.gender,
+        dateOfBirth: updatedProfile.dateOfBirth,
+        centreId: updatedProfile.centreId,
+      };
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Student updated successfully.",
+      student: updated,
+    });
+  } catch (error) {
+    console.error("PATCH staff student error:", error);
+
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: string }).code === "P2002"
+    ) {
+      return NextResponse.json(
+        { success: false, message: "This mobile number or email is already registered." },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json(
+      { success: false, message: "Unable to update student." },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * DELETE: deactivate the account instead of erasing academic history.
+ * Existing sessions are removed so the student must authenticate again.
+ */
+export async function DELETE(request: Request) {
+  try {
+    const staff = await getCurrentUser();
+
+    if (!staff) {
+      return NextResponse.json(
+        { success: false, message: "Authentication required." },
+        { status: 401 }
+      );
+    }
+
+    if (!isStaff(staff.role)) {
+      return NextResponse.json(
+        { success: false, message: "Staff access required." },
+        { status: 403 }
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+    const studentId = clean(searchParams.get("studentId"));
+
+    if (!studentId) {
+      return NextResponse.json(
+        { success: false, message: "Student ID is required." },
+        { status: 400 }
+      );
+    }
+
+    const student = await prisma.studentProfile.findUnique({
+      where: { id: studentId },
+      select: {
+        id: true,
+        userId: true,
+        user: { select: { role: true, status: true } },
+      },
+    });
+
+    if (!student || student.user.role !== "STUDENT") {
+      return NextResponse.json(
+        { success: false, message: "Student not found." },
+        { status: 404 }
+      );
+    }
+
+    if (student.user.status === "INACTIVE") {
+      return NextResponse.json({
+        success: true,
+        message: "Student is already deactivated.",
+      });
+    }
+
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: student.userId },
+        data: { status: "INACTIVE" },
+      }),
+      prisma.session.deleteMany({
+        where: { userId: student.userId },
+      }),
+    ]);
+
+    return NextResponse.json({
+      success: true,
+      message: "Student deactivated. Academic records have been preserved.",
+    });
+  } catch (error) {
+    console.error("DELETE staff student error:", error);
+
+    return NextResponse.json(
+      { success: false, message: "Unable to deactivate student." },
+      { status: 500 }
+    );
+  }
+}

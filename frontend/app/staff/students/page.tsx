@@ -42,6 +42,9 @@ type Student = {
   };
 
   studentCode: string | null;
+  gender: string | null;
+  dateOfBirth: string | null;
+  centreId: string | null;
 
   centre: {
     id: string;
@@ -116,6 +119,8 @@ export default function StaffStudentsPage() {
 
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [deletingStudentId, setDeletingStudentId] = useState<string | null>(null);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -450,6 +455,118 @@ export default function StaffStudentsPage() {
     }
   }
 
+  function startEditing(student: Student) {
+    setError("");
+    setSuccess("");
+    setCreatedCredentials(null);
+
+    setForm({
+      name: student.user.name || "",
+      mobile: student.user.mobile || "",
+      email: student.user.email || "",
+      password: "",
+      city: student.user.city || "",
+      className: student.user.className || "",
+      examGoal: student.user.examGoal || "",
+      gender: student.gender || "",
+      dateOfBirth: student.dateOfBirth
+        ? student.dateOfBirth.slice(0, 10)
+        : "",
+      centreId: student.centreId || "",
+      courseId: "",
+      batchId: "",
+    });
+
+    setEditingStudent(student);
+  }
+
+  async function handleEditSubmit(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    if (!editingStudent) return;
+
+    setError("");
+    setSuccess("");
+    setSaving(true);
+
+    try {
+      const response = await fetch("/api/staff/students", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: editingStudent.id,
+          name: form.name.trim(),
+          mobile: form.mobile.trim(),
+          email: form.email.trim().toLowerCase(),
+          city: form.city.trim(),
+          className: form.className.trim(),
+          examGoal: form.examGoal.trim(),
+          gender: form.gender,
+          dateOfBirth: form.dateOfBirth,
+          centreId: form.centreId.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Unable to update student.");
+      }
+
+      setEditingStudent(null);
+      setSuccess("Student updated successfully.");
+      await loadStudents();
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to update student."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteStudent(student: Student) {
+    const confirmed = window.confirm(
+      `Deactivate ${student.user.name || "this student"}? Their login will be disabled and academic records will be preserved.`
+    );
+
+    if (!confirmed) return;
+
+    setError("");
+    setSuccess("");
+    setDeletingStudentId(student.id);
+
+    try {
+      const response = await fetch(
+        `/api/staff/students?studentId=${encodeURIComponent(student.id)}`,
+        { method: "DELETE" }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Unable to deactivate student.");
+      }
+
+      setSuccess(
+        `${student.user.name || "Student"} has been deactivated.`
+      );
+      await loadStudents();
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to deactivate student."
+      );
+    } finally {
+      setDeletingStudentId(null);
+    }
+  }
+
   function copyCredentials() {
     if (!createdCredentials) {
       return;
@@ -776,6 +893,35 @@ export default function StaffStudentsPage() {
                           </div>
                         )}
                       </div>
+
+                      {/* STUDENT ACTIONS */}
+
+                      <div className="flex shrink-0 flex-wrap gap-2 lg:flex-col">
+                        <button
+                          type="button"
+                          onClick={() => startEditing(student)}
+                          className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
+                        >
+                          Edit
+                        </button>
+
+                        {student.user.status === "ACTIVE" ? (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteStudent(student)}
+                            disabled={deletingStudentId === student.id}
+                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
+                          >
+                            {deletingStudentId === student.id
+                              ? "Deactivating..."
+                              : "Deactivate"}
+                          </button>
+                        ) : (
+                          <span className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-bold text-amber-700">
+                            Account inactive
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )
@@ -784,6 +930,165 @@ export default function StaffStudentsPage() {
           )}
         </section>
       </div>
+
+      {/* EDIT STUDENT MODAL */}
+
+      {editingStudent && (
+        <div className="fixed inset-0 z-[60] overflow-y-auto bg-slate-950/60 p-4">
+          <div className="flex min-h-full items-center justify-center">
+            <div className="w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+              <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+                <div>
+                  <h2 className="text-lg font-black text-slate-900">
+                    Edit Student
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Update profile and contact details. Password and enrollment remain unchanged.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setEditingStudent(null)}
+                  className="rounded-lg px-3 py-2 text-xl text-slate-400 hover:bg-slate-100 disabled:opacity-50"
+                  aria-label="Close edit student form"
+                >
+                  ×
+                </button>
+              </div>
+
+              <form
+                onSubmit={handleEditSubmit}
+                className="max-h-[80vh] overflow-y-auto p-5"
+              >
+                <div className="mb-5 rounded-xl bg-blue-50 p-4">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-blue-600">
+                    Student ID
+                  </p>
+                  <p className="mt-1 font-bold text-blue-950">
+                    {editingStudent.studentCode || editingStudent.id}
+                  </p>
+                </div>
+
+                <div className="grid gap-5 md:grid-cols-2">
+                  <Field label="Student Name *">
+                    <input
+                      required
+                      value={form.name}
+                      onChange={(event) => updateField("name", event.target.value)}
+                      className="input"
+                      autoComplete="name"
+                    />
+                  </Field>
+
+                  <Field label="Mobile *">
+                    <input
+                      required
+                      inputMode="numeric"
+                      value={form.mobile}
+                      onChange={(event) =>
+                        updateField(
+                          "mobile",
+                          event.target.value.replace(/\D/g, "").slice(0, 15)
+                        )
+                      }
+                      className="input"
+                      autoComplete="tel"
+                    />
+                  </Field>
+
+                  <Field label="Email *">
+                    <input
+                      required
+                      type="email"
+                      value={form.email}
+                      onChange={(event) => updateField("email", event.target.value)}
+                      className="input"
+                      autoComplete="email"
+                    />
+                  </Field>
+
+                  <Field label="City">
+                    <input
+                      value={form.city}
+                      onChange={(event) => updateField("city", event.target.value)}
+                      className="input"
+                    />
+                  </Field>
+
+                  <Field label="Class">
+                    <input
+                      value={form.className}
+                      onChange={(event) => updateField("className", event.target.value)}
+                      className="input"
+                    />
+                  </Field>
+
+                  <Field label="Exam Goal">
+                    <input
+                      value={form.examGoal}
+                      onChange={(event) => updateField("examGoal", event.target.value)}
+                      className="input"
+                    />
+                  </Field>
+
+                  <Field label="Gender">
+                    <select
+                      value={form.gender}
+                      onChange={(event) => updateField("gender", event.target.value)}
+                      className="input"
+                    >
+                      <option value="">Not specified</option>
+                      <option value="MALE">Male</option>
+                      <option value="FEMALE">Female</option>
+                      <option value="OTHER">Other</option>
+                    </select>
+                  </Field>
+
+                  <Field label="Date of Birth">
+                    <input
+                      type="date"
+                      value={form.dateOfBirth}
+                      max={new Date().toISOString().slice(0, 10)}
+                      onChange={(event) => updateField("dateOfBirth", event.target.value)}
+                      className="input"
+                    />
+                  </Field>
+
+                  <Field label="Centre ID">
+                    <input
+                      value={form.centreId}
+                      onChange={(event) => updateField("centreId", event.target.value)}
+                      placeholder="Leave blank to remove centre"
+                      className="input"
+                    />
+                  </Field>
+                </div>
+
+                <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-5">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setEditingStudent(null)}
+                    className="rounded-xl bg-slate-100 px-5 py-3 text-sm font-black text-slate-700 hover:bg-slate-200 disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="rounded-xl bg-blue-600 px-6 py-3 text-sm font-black text-white hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    {saving ? "Saving Changes..." : "Save Changes"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ADD STUDENT MODAL */}
 

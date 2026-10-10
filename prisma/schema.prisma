@@ -77,17 +77,6 @@ model ParentStudent {
   @@index([studentId])
 }
 
-model FacultyProfile {
-  id           String   @id @default(cuid())
-  userId       String   @unique
-  employeeCode String?  @unique
-  designation  String?
-  bio          String?
-  photoUrl     String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
 
 model Session {
   id        String   @id @default(cuid())
@@ -117,19 +106,49 @@ model OtpChallenge {
   @@index([mobile, purpose])
 }
 
+model FacultyProfile {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  employeeCode String?  @unique
+  designation  String?
+  bio          String?
+  photoUrl     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courses      FacultyCourse[]
+}
+
 model Course {
-  id          String     @id @default(cuid())
+  id          String   @id @default(cuid())
   name        String
-  slug        String     @unique
+  slug        String   @unique
   description String?
-  active      Boolean    @default(true)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
   batches     Batch[]
   resources   Resource[]
   subjects    Subject[]
+  faculty     FacultyCourse[]
 
   @@index([active])
+}
+
+model FacultyCourse {
+  id               String         @id @default(cuid())
+  facultyProfileId String
+  courseId         String
+  assignedAt       DateTime       @default(now())
+
+  faculty          FacultyProfile @relation(fields: [facultyProfileId], references: [id], onDelete: Cascade)
+  course           Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([facultyProfileId, courseId])
+  @@index([facultyProfileId])
+  @@index([courseId])
 }
 
 model Subject {

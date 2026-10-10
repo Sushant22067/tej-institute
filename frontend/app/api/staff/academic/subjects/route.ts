@@ -203,3 +203,93 @@ export async function POST(request: Request) {
     );
   }
 }
+
+
+export async function PATCH(request: Request) {
+  try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: "Authentication required." },
+        { status: 401 }
+      );
+    }
+
+    if (user.role !== "ADMIN" && user.role !== "FACULTY") {
+      return NextResponse.json(
+        { success: false, message: "Staff access required." },
+        { status: 403 }
+      );
+    }
+
+    const body = await request.json();
+    const id = String(body.id || "").trim();
+    const name = String(body.name || "").trim();
+    const courseId = String(body.courseId || "").trim();
+    const slug = createSlug(String(body.slug || name));
+
+    if (!id || !name || !courseId || !slug) {
+      return NextResponse.json(
+        { success: false, message: "Subject ID, name, course and slug are required." },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.subject.findUnique({ where: { id } });
+
+    if (!existing) {
+      return NextResponse.json(
+        { success: false, message: "Subject not found." },
+        { status: 404 }
+      );
+    }
+
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
+    });
+
+    if (!course) {
+      return NextResponse.json(
+        { success: false, message: "Selected course was not found." },
+        { status: 404 }
+      );
+    }
+
+    const duplicate = await prisma.subject.findFirst({
+      where: {
+        courseId,
+        name: { equals: name, mode: "insensitive" },
+        NOT: { id },
+      },
+    });
+
+    if (duplicate) {
+      return NextResponse.json(
+        { success: false, message: "This subject already exists in that course." },
+        { status: 409 }
+      );
+    }
+
+    const subject = await prisma.subject.update({
+      where: { id },
+      data: { name, slug, courseId },
+      include: {
+        course: { select: { id: true, name: true } },
+        _count: { select: { chapters: true } },
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Subject updated successfully.",
+      subject,
+    });
+  } catch (error) {
+    console.error("PATCH subject error:", error);
+    return NextResponse.json(
+      { success: false, message: "Unable to update subject." },
+      { status: 500 }
+    );
+  }
+}
