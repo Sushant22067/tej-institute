@@ -6,6 +6,59 @@ import Link from "next/link";
 
 type StaffStatus = "ACTIVE" | "INACTIVE" | "BLOCKED";
 
+type AdminStudent = {
+  id: string;
+  studentCode: string | null;
+  createdAt: string;
+  user: {
+    id: string;
+    name: string | null;
+    mobile: string;
+    email: string | null;
+    status: StaffStatus;
+    className: string | null;
+    examGoal: string | null;
+    city: string | null;
+  };
+  enrollments: {
+    status: string;
+    joinedAt: string;
+    batch: { id: string; name: string; course: { id: string; name: string } };
+  }[];
+};
+
+type AdminBatch = {
+  id: string;
+  name: string;
+  active: boolean;
+  startDate: string | null;
+  endDate: string | null;
+  course: { id: string; name: string };
+  enrollments: {
+    id: string;
+    status: string;
+    joinedAt: string;
+    student: {
+      studentCode: string | null;
+      user: { id: string; name: string | null; mobile: string; email: string | null; status: string };
+    };
+  }[];
+};
+
+type AdminResource = {
+  id: string;
+  title: string;
+  description: string | null;
+  type: string;
+  accessLevel: string;
+  active: boolean;
+  createdAt: string;
+  fileName: string | null;
+  url: string | null;
+  course: { id: string; name: string };
+  chapter: { id: string; title: string; subject: { id: string; name: string } };
+};
+
 type Staff = {
   id: string;
   name: string | null;
@@ -18,6 +71,7 @@ type Staff = {
     employeeCode: string | null;
     designation: string | null;
     bio: string | null;
+    courses?: { course: { id: string; name: string } }[];
   } | null;
 };
 
@@ -45,11 +99,17 @@ const EMPTY_FORM: StaffForm = {
 
 export default function AdminDashboardPage() {
   const [staff, setStaff] = useState<Staff[]>([]);
+  const [students, setStudents] = useState<AdminStudent[]>([]);
+  const [batches, setBatches] = useState<AdminBatch[]>([]);
+  const [resources, setResources] = useState<AdminResource[]>([]);
   const [stats, setStats] = useState({
     totalStaff: 0,
     activeStaff: 0,
     inactiveStaff: 0,
     totalStudents: 0,
+    totalBatches: 0,
+    totalCourses: 0,
+    totalResources: 0,
   });
 
   const [loading, setLoading] = useState(true);
@@ -81,11 +141,17 @@ export default function AdminDashboardPage() {
       }
 
       setStaff(data.staff ?? []);
+      setStudents(data.students ?? []);
+      setBatches(data.batches ?? []);
+      setResources(data.resources ?? []);
       setStats({
         totalStaff: data.stats?.totalStaff ?? 0,
         activeStaff: data.stats?.activeStaff ?? 0,
         inactiveStaff: data.stats?.inactiveStaff ?? 0,
         totalStudents: data.stats?.totalStudents ?? 0,
+        totalBatches: data.stats?.totalBatches ?? 0,
+        totalCourses: data.stats?.totalCourses ?? 0,
+        totalResources: data.stats?.totalResources ?? 0,
       });
     } catch (err) {
       setError(
@@ -264,6 +330,27 @@ export default function AdminDashboardPage() {
       icon: "🎓",
       color: "border-t-violet-500",
     },
+    {
+      label: "Batches",
+      value: stats.totalBatches,
+      detail: "All institute batches",
+      icon: "▤",
+      color: "border-t-amber-500",
+    },
+    {
+      label: "Courses",
+      value: stats.totalCourses,
+      detail: "Courses in the catalogue",
+      icon: "📚",
+      color: "border-t-cyan-500",
+    },
+    {
+      label: "Resources",
+      value: stats.totalResources,
+      detail: "Learning resources recorded",
+      icon: "📁",
+      color: "border-t-fuchsia-500",
+    },
   ];
 
   const inputClass =
@@ -296,11 +383,17 @@ export default function AdminDashboardPage() {
             >
               ＋ &nbsp; Create Staff
             </button>
-            <a
-              href="#staff-list"
-              className="mt-1 block rounded-xl px-3 py-3 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white"
-            >
+            <a href="#staff-list" className="mt-1 block rounded-xl px-3 py-3 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white">
               ♙ &nbsp; Staff Management
+            </a>
+            <a href="#students-list" className="mt-1 block rounded-xl px-3 py-3 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white">
+              🎓 &nbsp; Students
+            </a>
+            <a href="#batches-list" className="mt-1 block rounded-xl px-3 py-3 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white">
+              ▤ &nbsp; Batches
+            </a>
+            <a href="#resources-list" className="mt-1 block rounded-xl px-3 py-3 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white">
+              📁 &nbsp; Resources
             </a>
           </div>
 
@@ -439,6 +532,88 @@ export default function AdminDashboardPage() {
               </div>
             </section>
 
+            <section id="students-list" className="scroll-mt-24">
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-black">All Students</h2>
+                  <p className="mt-1 text-sm text-slate-500">Student profiles, contact information, status, and active batch enrolments.</p>
+                </div>
+                <span className="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-700">{students.length} records loaded</span>
+              </div>
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <table className="w-full min-w-[850px] text-left text-sm">
+                  <thead><tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-500">
+                    <th className="px-4 py-3">Student</th><th className="px-4 py-3">Contact</th><th className="px-4 py-3">Class / Goal</th><th className="px-4 py-3">Batch enrolments</th><th className="px-4 py-3">Status</th>
+                  </tr></thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {!loading && students.length === 0 && <tr><td colSpan={5} className="px-4 py-10 text-center text-slate-500">No student profiles found.</td></tr>}
+                    {students.map((student) => (
+                      <tr key={student.id} className="hover:bg-slate-50">
+                        <td className="px-4 py-4"><p className="font-bold">{student.user.name || "Unnamed student"}</p><p className="mt-1 text-xs text-slate-500">{student.studentCode || "No student code"}</p></td>
+                        <td className="px-4 py-4"><p>{student.user.mobile}</p><p className="mt-1 text-xs text-slate-500">{student.user.email || "No email"}</p><p className="mt-1 text-xs text-slate-500">{student.user.city || ""}</p></td>
+                        <td className="px-4 py-4"><p>{student.user.className || "—"}</p><p className="mt-1 text-xs text-slate-500">{student.user.examGoal || "No exam goal"}</p></td>
+                        <td className="px-4 py-4">{student.enrollments.length ? <div className="space-y-1">{student.enrollments.map((enrollment) => <p key={enrollment.batch.id} className="text-xs"><span className="font-semibold">{enrollment.batch.name}</span><span className="text-slate-500"> · {enrollment.batch.course.name}</span></p>)}</div> : <span className="text-xs text-slate-400">No active batch</span>}</td>
+                        <td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${student.user.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : student.user.status === "BLOCKED" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>{student.user.status}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {loading && <p className="p-8 text-center text-sm text-slate-500">Loading students...</p>}
+              </div>
+            </section>
+
+            <section id="batches-list" className="scroll-mt-24">
+              <div className="mb-4">
+                <h2 className="text-lg font-black">Batches & Enrolled Students</h2>
+                <p className="mt-1 text-sm text-slate-500">Open each batch card to inspect the students enrolled in it.</p>
+              </div>
+              <div className="grid gap-4 xl:grid-cols-2">
+                {batches.map((batch) => (
+                  <details key={batch.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <summary className="cursor-pointer list-none">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div><h3 className="font-black">{batch.name}</h3><p className="mt-1 text-sm text-slate-500">{batch.course.name}</p><p className="mt-1 text-xs text-slate-400">{batch.startDate ? new Date(batch.startDate).toLocaleDateString() : "Start date not set"} – {batch.endDate ? new Date(batch.endDate).toLocaleDateString() : "No end date"}</p></div>
+                        <div className="text-right"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${batch.active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{batch.active ? "ACTIVE" : "INACTIVE"}</span><p className="mt-2 text-xs text-slate-500">{batch.enrollments.length} active enrolments</p></div>
+                      </div>
+                    </summary>
+                    <div className="mt-4 border-t border-slate-100 pt-4">
+                      {batch.enrollments.length === 0 ? <p className="text-sm text-slate-500">No active students in this batch.</p> : <div className="space-y-3">{batch.enrollments.map((enrollment) => <div key={enrollment.id} className="flex flex-wrap justify-between gap-2 rounded-xl bg-slate-50 p-3"><div><p className="text-sm font-bold">{enrollment.student.user.name || "Unnamed student"}</p><p className="mt-1 text-xs text-slate-500">{enrollment.student.studentCode || "No student code"} · {enrollment.student.user.mobile}</p><p className="mt-1 text-xs text-slate-500">{enrollment.student.user.email || "No email"}</p></div><span className="h-fit rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">{enrollment.student.user.status}</span></div>)}</div>}
+                    </div>
+                  </details>
+                ))}
+                {!loading && batches.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">No batches found.</div>}
+              </div>
+            </section>
+
+            <section id="resources-list" className="scroll-mt-24">
+              <div className="mb-4">
+                <h2 className="text-lg font-black">Resource Library</h2>
+                <p className="mt-1 text-sm text-slate-500">Resources recorded in the database with course, chapter, access level, and storage link details.</p>
+              </div>
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <table className="w-full min-w-[850px] text-left text-sm">
+                  <thead><tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-500">
+                    <th className="px-4 py-3">Resource</th><th className="px-4 py-3">Course / Chapter</th><th className="px-4 py-3">Type / Access</th><th className="px-4 py-3">Created</th><th className="px-4 py-3">Availability</th><th className="px-4 py-3">File</th>
+                  </tr></thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {!loading && resources.length === 0 && <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-500">No resources found.</td></tr>}
+                    {resources.map((resource) => (
+                      <tr key={resource.id} className="hover:bg-slate-50">
+                        <td className="px-4 py-4"><p className="font-bold">{resource.title}</p><p className="mt-1 max-w-xs truncate text-xs text-slate-500">{resource.description || resource.fileName || "No description"}</p></td>
+                        <td className="px-4 py-4"><p className="font-semibold">{resource.course.name}</p><p className="mt-1 text-xs text-slate-500">{resource.chapter.subject.name} · {resource.chapter.title}</p></td>
+                        <td className="px-4 py-4"><p>{resource.type}</p><p className="mt-1 text-xs text-slate-500">{resource.accessLevel}</p></td>
+                        <td className="px-4 py-4 text-xs text-slate-500">{new Date(resource.createdAt).toLocaleDateString()}</td>
+                        <td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${resource.active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{resource.active ? "ACTIVE" : "INACTIVE"}</span></td>
+                        <td className="px-4 py-4">{resource.url ? <a href={resource.url} target="_blank" rel="noreferrer" className="font-bold text-blue-600 hover:underline">Open resource ↗</a> : <span className="text-xs text-slate-400">{resource.fileName || "No direct URL"}</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {loading && <p className="p-8 text-center text-sm text-slate-500">Loading resources...</p>}
+              </div>
+              <p className="mt-3 text-xs text-slate-500">Uploader identity is not currently stored on the Resource model, so this view cannot reliably identify which staff member uploaded each item yet.</p>
+            </section>
+
             <section id="staff-list" className="scroll-mt-24">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
@@ -523,7 +698,14 @@ export default function AdminDashboardPage() {
                             </p>
                           </td>
                           <td className="px-3 py-4">
-                            {person.facultyProfile?.designation || "Faculty"}
+                            <p>{person.facultyProfile?.designation || "Faculty"}</p>
+                            {person.facultyProfile?.courses?.length ? (
+                              <p className="mt-1 max-w-48 text-xs text-slate-500">
+                                {person.facultyProfile.courses.map((item) => item.course.name).join(", ")}
+                              </p>
+                            ) : (
+                              <p className="mt-1 text-xs text-slate-400">No courses assigned</p>
+                            )}
                           </td>
                           <td className="px-3 py-4">
                             <span

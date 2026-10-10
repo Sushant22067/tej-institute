@@ -79,35 +79,149 @@ export async function GET() {
             designation: true,
             bio: true,
             photoUrl: true,
+            courses: {
+              select: {
+                course: { select: { id: true, name: true } },
+              },
+            },
           },
         },
       },
     });
 
-    const [totalStudents, activeStaff, inactiveStaff] =
-      await Promise.all([
-        prisma.user.count({
-          where: { role: "STUDENT" },
-        }),
-        prisma.user.count({
-          where: { role: "FACULTY", status: "ACTIVE" },
-        }),
-        prisma.user.count({
-          where: {
-            role: "FACULTY",
-            status: { in: ["INACTIVE", "BLOCKED"] },
+    const [
+      totalStudents,
+      activeStaff,
+      inactiveStaff,
+      totalBatches,
+      totalCourses,
+      totalResources,
+      students,
+      batches,
+      resources,
+    ] = await Promise.all([
+      prisma.user.count({ where: { role: "STUDENT" } }),
+      prisma.user.count({ where: { role: "FACULTY", status: "ACTIVE" } }),
+      prisma.user.count({
+        where: {
+          role: "FACULTY",
+          status: { in: ["INACTIVE", "BLOCKED"] },
+        },
+      }),
+      prisma.batch.count(),
+      prisma.course.count(),
+      prisma.resource.count(),
+      prisma.studentProfile.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 500,
+        select: {
+          id: true,
+          studentCode: true,
+          createdAt: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              mobile: true,
+              email: true,
+              status: true,
+              className: true,
+              examGoal: true,
+              city: true,
+            },
           },
-        }),
-      ]);
+          enrollments: {
+            where: { status: "ACTIVE" },
+            select: {
+              status: true,
+              joinedAt: true,
+              batch: {
+                select: {
+                  id: true,
+                  name: true,
+                  course: { select: { id: true, name: true } },
+                },
+              },
+            },
+            orderBy: { joinedAt: "desc" },
+          },
+        },
+      }),
+      prisma.batch.findMany({
+        orderBy: [{ active: "desc" }, { name: "asc" }],
+        take: 300,
+        select: {
+          id: true,
+          name: true,
+          active: true,
+          startDate: true,
+          endDate: true,
+          course: { select: { id: true, name: true } },
+          enrollments: {
+            where: { status: "ACTIVE" },
+            orderBy: { joinedAt: "desc" },
+            take: 500,
+            select: {
+              id: true,
+              status: true,
+              joinedAt: true,
+              student: {
+                select: {
+                  studentCode: true,
+                  user: {
+                    select: {
+                      id: true,
+                      name: true,
+                      mobile: true,
+                      email: true,
+                      status: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+      prisma.resource.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 500,
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          type: true,
+          accessLevel: true,
+          active: true,
+          createdAt: true,
+          fileName: true,
+          url: true,
+          course: { select: { id: true, name: true } },
+          chapter: {
+            select: {
+              id: true,
+              title: true,
+              subject: { select: { id: true, name: true } },
+            },
+          },
+        },
+      }),
+    ]);
 
     return NextResponse.json({
       success: true,
       staff,
+      students,
+      batches,
+      resources,
       stats: {
         totalStaff: staff.length,
         activeStaff,
         inactiveStaff,
         totalStudents,
+        totalBatches,
+        totalCourses,
+        totalResources,
       },
     });
   } catch (error) {
