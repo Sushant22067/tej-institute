@@ -1,16 +1,46 @@
-
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import {
-  hashPassword,
-  isValidPassword,
-} from "@/lib/password";
+import { hashPassword, isValidPassword } from "@/lib/password";
 
 export const runtime = "nodejs";
 
+type StaffPermissions = {
+  students: boolean;
+  batches: boolean;
+  attendance: boolean;
+  resources: boolean;
+  assignments: boolean;
+  tests: boolean;
+};
+
+const DEFAULT_PERMISSIONS: StaffPermissions = {
+  students: false,
+  batches: false,
+  attendance: false,
+  resources: true,
+  assignments: false,
+  tests: false,
+};
+
 function clean(value: unknown) {
   return String(value ?? "").trim();
+}
+
+function normalizePermissions(value: unknown): StaffPermissions {
+  const input =
+    value && typeof value === "object"
+      ? (value as Record<string, unknown>)
+      : {};
+
+  return {
+    students: Boolean(input.students ?? input.STUDENTS ?? DEFAULT_PERMISSIONS.students),
+    batches: Boolean(input.batches ?? input.BATCHES ?? DEFAULT_PERMISSIONS.batches),
+    attendance: Boolean(input.attendance ?? input.ATTENDANCE ?? DEFAULT_PERMISSIONS.attendance),
+    resources: Boolean(input.resources ?? input.RESOURCES ?? DEFAULT_PERMISSIONS.resources),
+    assignments: Boolean(input.assignments ?? input.ASSIGNMENTS ?? DEFAULT_PERMISSIONS.assignments),
+    tests: Boolean(input.tests ?? input.TESTS ?? DEFAULT_PERMISSIONS.tests),
+  };
 }
 
 async function requireAdmin() {
@@ -18,23 +48,25 @@ async function requireAdmin() {
 
   if (!user) {
     return {
-      error: NextResponse.json(
+      user: null,
+      response: NextResponse.json(
         { success: false, message: "Authentication required." },
-        { status: 401 }
+        { status: 401 },
       ),
     };
   }
 
-  if (user.role !== "ADMIN") {
+  if (user.role !== "ADMIN" || user.status !== "ACTIVE") {
     return {
-      error: NextResponse.json(
-        { success: false, message: "Admin access required." },
-        { status: 403 }
+      user: null,
+      response: NextResponse.json(
+        { success: false, message: "Active admin access required." },
+        { status: 403 },
       ),
     };
   }
 
-  return { user };
+  return { user, response: null };
 }
 
 function handleDuplicate(error: unknown) {
@@ -49,47 +81,29 @@ function handleDuplicate(error: unknown) {
         success: false,
         message: "Mobile, email, or employee code is already registered.",
       },
-      { status: 409 }
+      { status: 409 },
     );
   }
 
   return null;
 }
 
-// GET: List existing staff
+function validEmail(email: string) {
+  return !email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function validMobile(mobile: string) {
+  return /^[0-9]{10,15}$/.test(mobile);
+}
+
+// GET: overview data used by AdminDashboardClient.
 export async function GET() {
   try {
     const auth = await requireAdmin();
-    if (auth.error) return auth.error;
-
-    const staff = await prisma.user.findMany({
-      where: { role: "FACULTY" },
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        name: true,
-        mobile: true,
-        email: true,
-        role: true,
-        status: true,
-        createdAt: true,
-        facultyProfile: {
-          select: {
-            employeeCode: true,
-            designation: true,
-            bio: true,
-            photoUrl: true,
-            courses: {
-              select: {
-                course: { select: { id: true, name: true } },
-              },
-            },
-          },
-        },
-      },
-    });
+    if (auth.response) return auth.response;
 
     const [
+      staff,
       totalStudents,
       activeStaff,
       inactiveStaff,
@@ -100,13 +114,35 @@ export async function GET() {
       batches,
       resources,
     ] = await Promise.all([
+      prisma.user.findMany({
+        where: { role: "FACULTY" },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          name: true,
+          mobile: true,
+          email: true,
+          role: true,
+          status: true,
+          createdAt: true,
+          facultyProfile: {
+            select: {
+              employeeCode: true,
+              designation: true,
+              bio: true,
+              photoUrl: true,
+              permissions: true,
+              courses: {
+                select: { course: { select: { id: true, name: true } } },
+              },
+            },
+          },
+        },
+      }),
       prisma.user.count({ where: { role: "STUDENT" } }),
       prisma.user.count({ where: { role: "FACULTY", status: "ACTIVE" } }),
       prisma.user.count({
-        where: {
-          role: "FACULTY",
-          status: { in: ["INACTIVE", "BLOCKED"] },
-        },
+        where: { role: "FACULTY", status: { in: ["INACTIVE", "BLOCKED"] } },
       }),
       prisma.batch.count(),
       prisma.course.count(),
@@ -127,23 +163,18 @@ export async function GET() {
               status: true,
               className: true,
               examGoal: true,
-              city: true,
             },
           },
           enrollments: {
             where: { status: "ACTIVE" },
+            orderBy: { joinedAt: "desc" },
             select: {
               status: true,
               joinedAt: true,
               batch: {
-                select: {
-                  id: true,
-                  name: true,
-                  course: { select: { id: true, name: true } },
-                },
+                select: { id: true, name: true, course: { select: { id: true, name: true } } },
               },
             },
-            orderBy: { joinedAt: "desc" },
           },
         },
       }),
@@ -168,15 +199,7 @@ export async function GET() {
               student: {
                 select: {
                   studentCode: true,
-                  user: {
-                    select: {
-                      id: true,
-                      name: true,
-                      mobile: true,
-                      email: true,
-                      status: true,
-                    },
-                  },
+                  user: { select: { id: true, name: true, mobile: true, email: true, status: true } },
                 },
               },
             },
@@ -208,9 +231,14 @@ export async function GET() {
       }),
     ]);
 
+    const staffWithPermissions = staff.map((member) => ({
+      ...member,
+      permissions: normalizePermissions(member.facultyProfile?.permissions),
+    }));
+
     return NextResponse.json({
       success: true,
-      staff,
+      staff: staffWithPermissions,
       students,
       batches,
       resources,
@@ -225,23 +253,21 @@ export async function GET() {
       },
     });
   } catch (error) {
-    console.error("Admin staff GET error:", error);
-
+    console.error("Admin dashboard GET error:", error);
     return NextResponse.json(
-      { success: false, message: "Unable to load staff." },
-      { status: 500 }
+      { success: false, message: "Unable to load institute dashboard." },
+      { status: 500 },
     );
   }
 }
 
-// POST: Create a staff account
+// POST: create a faculty account.
 export async function POST(request: Request) {
   try {
     const auth = await requireAdmin();
-    if (auth.error) return auth.error;
+    if (auth.response) return auth.response;
 
     const body = await request.json();
-
     const name = clean(body.name);
     const mobile = clean(body.mobile).replace(/\s+/g, "");
     const email = clean(body.email).toLowerCase();
@@ -249,49 +275,30 @@ export async function POST(request: Request) {
     const employeeCode = clean(body.employeeCode);
     const designation = clean(body.designation);
     const bio = clean(body.bio);
+    const permissions = normalizePermissions(body.permissions);
 
     if (!name) {
-      return NextResponse.json(
-        { success: false, message: "Staff name is required." },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, message: "Staff name is required." }, { status: 400 });
     }
-
-    if (!/^[0-9]{10,15}$/.test(mobile)) {
-      return NextResponse.json(
-        { success: false, message: "Enter a valid mobile number." },
-        { status: 400 }
-      );
+    if (!validMobile(mobile)) {
+      return NextResponse.json({ success: false, message: "Enter a valid mobile number." }, { status: 400 });
     }
-
-    if (
-      email &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    ) {
-      return NextResponse.json(
-        { success: false, message: "Enter a valid email address." },
-        { status: 400 }
-      );
+    if (!validEmail(email)) {
+      return NextResponse.json({ success: false, message: "Enter a valid email address." }, { status: 400 });
     }
-
     if (!isValidPassword(password)) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "Password must be between 8 and 128 characters.",
-        },
-        { status: 400 }
+        { success: false, message: "Password must be between 8 and 128 characters." },
+        { status: 400 },
       );
     }
-
-    const passwordHash = await hashPassword(password);
 
     const staff = await prisma.user.create({
       data: {
         name,
         mobile,
         email: email || null,
-        passwordHash,
+        passwordHash: await hashPassword(password),
         role: "FACULTY",
         status: "ACTIVE",
         facultyProfile: {
@@ -299,6 +306,7 @@ export async function POST(request: Request) {
             employeeCode: employeeCode || null,
             designation: designation || null,
             bio: bio || null,
+            permissions,
           },
         },
       },
@@ -315,6 +323,7 @@ export async function POST(request: Request) {
             employeeCode: true,
             designation: true,
             bio: true,
+            permissions: true,
           },
         },
       },
@@ -324,32 +333,25 @@ export async function POST(request: Request) {
       {
         success: true,
         message: "Staff account created successfully.",
-        staff,
-        initialPassword: password,
+        staff: { ...staff, permissions: normalizePermissions(staff.facultyProfile?.permissions) },
       },
-      { status: 201 }
+      { status: 201 },
     );
   } catch (error) {
     console.error("Admin staff POST error:", error);
-
     const duplicate = handleDuplicate(error);
     if (duplicate) return duplicate;
-
-    return NextResponse.json(
-      { success: false, message: "Unable to create staff account." },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, message: "Unable to create staff account." }, { status: 500 });
   }
 }
 
-// PATCH: Edit staff details, status, or password
+// PATCH: update profile, permissions, account status, and/or password.
 export async function PATCH(request: Request) {
   try {
     const auth = await requireAdmin();
-    if (auth.error) return auth.error;
+    if (auth.response) return auth.response;
 
     const body = await request.json();
-
     const userId = clean(body.userId);
     const name = clean(body.name);
     const mobile = clean(body.mobile).replace(/\s+/g, "");
@@ -357,90 +359,56 @@ export async function PATCH(request: Request) {
     const employeeCode = clean(body.employeeCode);
     const designation = clean(body.designation);
     const bio = clean(body.bio);
-    const status = clean(body.status);
+    const status = clean(body.status).toUpperCase();
     const password = String(body.password ?? "");
+    const hasPermissions = Object.prototype.hasOwnProperty.call(body, "permissions");
+    const permissions = normalizePermissions(body.permissions);
 
-    if (!userId || !name) {
-      return NextResponse.json(
-        { success: false, message: "Staff ID and name are required." },
-        { status: 400 }
-      );
+    if (!userId) {
+      return NextResponse.json({ success: false, message: "Staff ID is required." }, { status: 400 });
     }
-
-    if (!/^[0-9]{10,15}$/.test(mobile)) {
-      return NextResponse.json(
-        { success: false, message: "Enter a valid mobile number." },
-        { status: 400 }
-      );
+    if (body.name !== undefined && !name) {
+      return NextResponse.json({ success: false, message: "Staff name is required." }, { status: 400 });
     }
-
-    if (
-      email &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    ) {
-      return NextResponse.json(
-        { success: false, message: "Enter a valid email address." },
-        { status: 400 }
-      );
+    if (body.mobile !== undefined && !validMobile(mobile)) {
+      return NextResponse.json({ success: false, message: "Enter a valid mobile number." }, { status: 400 });
     }
-
-    if (
-      status &&
-      !["ACTIVE", "INACTIVE", "BLOCKED"].includes(status)
-    ) {
-      return NextResponse.json(
-        { success: false, message: "Invalid account status." },
-        { status: 400 }
-      );
+    if (body.email !== undefined && !validEmail(email)) {
+      return NextResponse.json({ success: false, message: "Enter a valid email address." }, { status: 400 });
     }
-
+    if (status && !["ACTIVE", "INACTIVE", "BLOCKED"].includes(status)) {
+      return NextResponse.json({ success: false, message: "Invalid account status." }, { status: 400 });
+    }
     if (password && !isValidPassword(password)) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "Password must be between 8 and 128 characters.",
-        },
-        { status: 400 }
+        { success: false, message: "Password must be between 8 and 128 characters." },
+        { status: 400 },
       );
     }
 
     const existing = await prisma.user.findFirst({
       where: { id: userId, role: "FACULTY" },
-      select: { id: true, status: true },
+      select: { id: true },
     });
-
     if (!existing) {
-      return NextResponse.json(
-        { success: false, message: "Staff account not found." },
-        { status: 404 }
-      );
+      return NextResponse.json({ success: false, message: "Staff account not found." }, { status: 404 });
     }
 
-    const data: {
-      name: string;
-      mobile: string;
-      email: string | null;
+    const updateData: {
+      name?: string;
+      mobile?: string;
+      email?: string | null;
       status?: "ACTIVE" | "INACTIVE" | "BLOCKED";
       passwordHash?: string;
-    } = {
-      name,
-      mobile,
-      email: email || null,
-    };
+    } = {};
+    if (body.name !== undefined) updateData.name = name;
+    if (body.mobile !== undefined) updateData.mobile = mobile;
+    if (body.email !== undefined) updateData.email = email || null;
+    if (status) updateData.status = status as "ACTIVE" | "INACTIVE" | "BLOCKED";
+    if (password) updateData.passwordHash = await hashPassword(password);
 
-    if (status) {
-      data.status = status as "ACTIVE" | "INACTIVE" | "BLOCKED";
-    }
-
-    if (password) {
-      data.passwordHash = await hashPassword(password);
-    }
-
-    const staff = await prisma.$transaction(async (tx) => {
-      const updated = await tx.user.update({
-        where: { id: userId },
-        data,
-      });
+    const updatedStaff = await prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({ where: { id: userId }, data: updateData });
 
       await tx.facultyProfile.upsert({
         where: { userId },
@@ -449,26 +417,22 @@ export async function PATCH(request: Request) {
           employeeCode: employeeCode || null,
           designation: designation || null,
           bio: bio || null,
+          permissions,
         },
         update: {
           employeeCode: employeeCode || null,
           designation: designation || null,
           bio: bio || null,
+          ...(hasPermissions ? { permissions } : {}),
         },
       });
 
-      if (
-        status === "INACTIVE" ||
-        status === "BLOCKED" ||
-        password
-      ) {
-        await tx.session.deleteMany({
-          where: { userId },
-        });
+      if (status === "INACTIVE" || status === "BLOCKED" || password) {
+        await tx.session.deleteMany({ where: { userId } });
       }
 
       return tx.user.findUniqueOrThrow({
-        where: { id: updated.id },
+        where: { id: userId },
         select: {
           id: true,
           name: true,
@@ -482,6 +446,7 @@ export async function PATCH(request: Request) {
               employeeCode: true,
               designation: true,
               bio: true,
+              permissions: true,
             },
           },
         },
@@ -491,69 +456,47 @@ export async function PATCH(request: Request) {
     return NextResponse.json({
       success: true,
       message: "Staff account updated successfully.",
-      staff,
+      staff: {
+        ...updatedStaff,
+        permissions: normalizePermissions(updatedStaff.facultyProfile?.permissions),
+      },
     });
   } catch (error) {
     console.error("Admin staff PATCH error:", error);
-
     const duplicate = handleDuplicate(error);
     if (duplicate) return duplicate;
-
-    return NextResponse.json(
-      { success: false, message: "Unable to update staff account." },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, message: "Unable to update staff account." }, { status: 500 });
   }
 }
 
-// DELETE: Deactivate staff and revoke sessions
+// DELETE: deactivate the account and revoke sessions; this is intentionally reversible.
 export async function DELETE(request: Request) {
   try {
     const auth = await requireAdmin();
-    if (auth.error) return auth.error;
+    if (auth.response) return auth.response;
 
     const { searchParams } = new URL(request.url);
     const userId = clean(searchParams.get("userId"));
-
     if (!userId) {
-      return NextResponse.json(
-        { success: false, message: "Staff ID is required." },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, message: "Staff ID is required." }, { status: 400 });
     }
 
     const staff = await prisma.user.findFirst({
       where: { id: userId, role: "FACULTY" },
-      select: { id: true, status: true },
+      select: { id: true },
     });
-
     if (!staff) {
-      return NextResponse.json(
-        { success: false, message: "Staff account not found." },
-        { status: 404 }
-      );
+      return NextResponse.json({ success: false, message: "Staff account not found." }, { status: 404 });
     }
 
     await prisma.$transaction([
-      prisma.user.update({
-        where: { id: userId },
-        data: { status: "INACTIVE" },
-      }),
-      prisma.session.deleteMany({
-        where: { userId },
-      }),
+      prisma.user.update({ where: { id: userId }, data: { status: "INACTIVE" } }),
+      prisma.session.deleteMany({ where: { userId } }),
     ]);
 
-    return NextResponse.json({
-      success: true,
-      message: "Staff deactivated and sessions revoked.",
-    });
+    return NextResponse.json({ success: true, message: "Staff deactivated and sessions revoked." });
   } catch (error) {
     console.error("Admin staff DELETE error:", error);
-
-    return NextResponse.json(
-      { success: false, message: "Unable to deactivate staff." },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, message: "Unable to deactivate staff." }, { status: 500 });
   }
 }
