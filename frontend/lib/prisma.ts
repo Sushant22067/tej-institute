@@ -1,22 +1,21 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 
-const globalForPrisma =
-  globalThis as unknown as {
-    prisma: PrismaClient | undefined;
-  };
+const globalForPrisma = globalThis as unknown as {
+  prisma: PrismaClient | undefined;
+};
 
-const connectionString =
-  process.env.DATABASE_URL;
+const connectionString = process.env.DATABASE_URL;
 
 if (!connectionString) {
-  throw new Error(
-    "DATABASE_URL is not configured."
-  );
+  throw new Error("DATABASE_URL is not configured.");
 }
 
 const adapter = new PrismaPg({
   connectionString,
+  max: 1,
+  connectionTimeoutMillis: 5_000,
+  idleTimeoutMillis: 10_000,
 });
 
 export const prisma =
@@ -25,9 +24,6 @@ export const prisma =
     adapter,
   });
 
-if (
-  process.env.NODE_ENV !==
-  "production"
-) {
+if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
 }
