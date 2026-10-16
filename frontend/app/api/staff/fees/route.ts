@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
@@ -14,7 +13,10 @@ function isStaff(role: string) {
 function errorResponse(message: string, status: number) {
   return NextResponse.json(
     { success: false, message },
-    { status }
+    {
+      status,
+      headers: { "Cache-Control": "no-store" },
+    }
   );
 }
 
@@ -43,6 +45,10 @@ async function authorizeStaff() {
 }
 
 function parseAmount(value: unknown): number {
+  if (value === "" || value === null || value === undefined) {
+    return NaN;
+  }
+
   const amount = Number(value);
   return Number.isFinite(amount) ? amount : NaN;
 }
@@ -56,12 +62,17 @@ function parseDate(value: unknown): Date | null | undefined {
     return undefined;
   }
 
-  // Use midday UTC to avoid timezone shifting a selected calendar date.
-  const date = new Date(`${value.slice(0, 10)}T12:00:00.000Z`);
+  const dateText = value.slice(0, 10);
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText)) {
+    return undefined;
+  }
+
+  const date = new Date(`${dateText}T12:00:00.000Z`);
 
   if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(value.slice(0, 10)) ||
-    Number.isNaN(date.getTime())
+    Number.isNaN(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== dateText
   ) {
     return undefined;
   }
@@ -85,7 +96,6 @@ function calculateStatus(
 }
 
 // GET /api/staff/fees
-// Returns fee records and active students for the staff page.
 export async function GET() {
   try {
     const auth = await authorizeStaff();
@@ -156,29 +166,33 @@ export async function GET() {
     ]);
 
     const normalizedFees = fees.map((fee) => {
-      const paidAmount = fee.payments.reduce(
-        (sum, payment) => sum + Number(payment.amount),
-        0
-      );
-
       const totalAmount = Number(fee.totalAmount);
+      const paidAmount = Number(fee.paidAmount);
 
       return {
         ...fee,
-
-        // Keep "amount" for compatibility with the existing staff page.
-        amount: totalAmount,
         totalAmount,
+        amount: totalAmount,
         paidAmount,
         balance: Math.max(0, totalAmount - paidAmount),
+        payments: fee.payments.map((payment) => ({
+          ...payment,
+          amount: Number(payment.amount),
+          transactionRef: payment.transactionRef,
+        })),
       };
     });
 
-    return NextResponse.json({
-      success: true,
-      fees: normalizedFees,
-      students,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        fees: normalizedFees,
+        students,
+      },
+      {
+        headers: { "Cache-Control": "no-store" },
+      }
+    );
   } catch (error) {
     console.error("GET staff fees error:", error);
 
@@ -187,7 +201,7 @@ export async function GET() {
 }
 
 // POST /api/staff/fees
-// Supports action="create" and action="payment".
+// Actions: create, payment
 export async function POST(request: NextRequest) {
   try {
     const auth = await authorizeStaff();
@@ -203,14 +217,14 @@ export async function POST(request: NextRequest) {
 
     const action = String(body.action ?? "create");
 
-    // --------------------------------------------------
     // Record a payment against an existing fee.
-    // --------------------------------------------------
     if (action === "payment") {
       const feeId = String(body.feeId ?? "").trim();
       const amount = parseAmount(body.amount);
       const method = String(body.method ?? "").trim();
-      const reference = String(body.reference ?? "").trim();
+      const transactionRef = String(
+        body.transactionRef ?? body.reference ?? ""
+      ).trim();
       const notes = String(body.notes ?? "").trim();
 
       if (!feeId || !Number.isFinite(amount) || amount <= 0) {
@@ -223,19 +237,24 @@ export async function POST(request: NextRequest) {
       const result = await prisma.$transaction(async (tx) => {
         const fee = await tx.fee.findUnique({
           where: { id: feeId },
-          include: { payments: true },
         });
 
         if (!fee) {
-          return { error: "Fee record not found.", status: 404 };
+          return {
+            error: "Fee record not found.",
+            status: 404,
+          };
         }
 
-        const paidSoFar = fee.payments.reduce(
-          (sum, payment) => sum + Number(payment.amount),
-          0
-        );
+        if (fee.status === "CANCELLED") {
+          return {
+            error: "Cannot record a payment against a cancelled fee.",
+            status: 400,
+          };
+        }
 
         const totalAmount = Number(fee.totalAmount);
+        const paidSoFar = Number(fee.paidAmount);
         const balance = Math.max(0, totalAmount - paidSoFar);
 
         if (amount > balance + 0.001) {
@@ -245,16 +264,6 @@ export async function POST(request: NextRequest) {
           };
         }
 
-        await tx.feePayment.create({
-          data: {
-            feeId,
-            amount: new Prisma.Decimal(amount),
-            method: method || null,
-            reference: reference || null,
-            notes: notes || null,
-          },
-        });
-
         const newPaidAmount = paidSoFar + amount;
 
         const status = calculateStatus(
@@ -263,13 +272,30 @@ export async function POST(request: NextRequest) {
           fee.dueDate
         );
 
+        const payment = await tx.feePayment.create({
+          data: {
+            feeId,
+            amount: new Prisma.Decimal(amount),
+            method: method || null,
+            transactionRef: transactionRef || null,
+            notes: notes || null,
+          },
+        });
+
         await tx.fee.update({
           where: { id: feeId },
-          data: { status },
+          data: {
+            paidAmount: new Prisma.Decimal(newPaidAmount),
+            status,
+          },
         });
 
         return {
-          success: true,
+          payment: {
+            ...payment,
+            amount: Number(payment.amount),
+            transactionRef: payment.transactionRef,
+          },
           paidAmount: newPaidAmount,
           balance: Math.max(0, totalAmount - newPaidAmount),
           status,
@@ -280,24 +306,31 @@ export async function POST(request: NextRequest) {
         return errorResponse(result.error, result.status);
       }
 
-      return NextResponse.json({
-        success: true,
-        message: "Payment recorded successfully.",
-        payment: result,
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          message: "Payment recorded successfully.",
+          payment: result,
+        },
+        {
+          headers: { "Cache-Control": "no-store" },
+        }
+      );
     }
 
-    // --------------------------------------------------
-    // Create a fee record.
-    // --------------------------------------------------
     if (action !== "create") {
       return errorResponse("Unsupported action.", 400);
     }
 
+    // Create a fee for a selected student.
     const studentId = String(body.studentId ?? "").trim();
     const title = String(body.title ?? "").trim();
-    const description = String(body.description ?? "").trim();
-    const amount = parseAmount(body.amount);
+    const notes = String(
+      body.notes ?? body.description ?? ""
+    ).trim();
+    const totalAmount = parseAmount(
+      body.totalAmount ?? body.amount
+    );
     const dueDate = parseDate(body.dueDate);
 
     if (!studentId) {
@@ -315,7 +348,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
       return errorResponse("Enter a valid fee amount.", 400);
     }
 
@@ -325,24 +358,34 @@ export async function POST(request: NextRequest) {
 
     const student = await prisma.studentProfile.findUnique({
       where: { id: studentId },
-      select: { id: true },
+      select: {
+        id: true,
+        user: {
+          select: {
+            status: true,
+          },
+        },
+      },
     });
 
-    if (!student) {
-      return errorResponse("Student not found.", 404);
+    if (!student || student.user.status !== "ACTIVE") {
+      return errorResponse(
+        "Selected student was not found or is inactive.",
+        404
+      );
     }
+
+    const status = calculateStatus(totalAmount, 0, dueDate);
 
     const fee = await prisma.fee.create({
       data: {
-        studentId,
+        studentId: student.id,
         title,
-        description: description || null,
-
-        // IMPORTANT: your Prisma Fee model requires totalAmount.
-        totalAmount: new Prisma.Decimal(amount),
-
+        totalAmount: new Prisma.Decimal(totalAmount),
+        paidAmount: new Prisma.Decimal(0),
+        notes: notes || null,
         dueDate,
-        status: calculateStatus(amount, 0, dueDate ?? null),
+        status,
       },
     });
 
@@ -354,11 +397,14 @@ export async function POST(request: NextRequest) {
           ...fee,
           totalAmount: Number(fee.totalAmount),
           amount: Number(fee.totalAmount),
-          paidAmount: 0,
+          paidAmount: Number(fee.paidAmount),
           balance: Number(fee.totalAmount),
         },
       },
-      { status: 201 }
+      {
+        status: 201,
+        headers: { "Cache-Control": "no-store" },
+      }
     );
   } catch (error) {
     console.error("POST staff fees error:", error);

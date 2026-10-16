@@ -32,8 +32,23 @@ const navItems = [
     icon: "▥",
   },
   {
-    label: "Notifications",
-    href: "/student/notifications",
+    label: "Announcements",
+    href: "/student/announcements",
+    icon: "◌",
+  },
+  {
+    label: "FEES",
+    href: "/student/fees",
+    icon: "₹",
+  },
+  {
+    label: "Attendance",
+    href: "/student/attendance",
+    icon: "◌",
+  },
+  {
+    label: "Schedules",
+    href: "/student/schedules",
     icon: "◌",
   },
   {

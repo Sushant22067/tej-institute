@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import FloatingContact from "@/components/FloatingContact";
+import MainWebsiteContact from "@/components/MainWebsiteContact";
 
 export const metadata: Metadata = {
   title: "TEJ Institute | Focused Learning. Strong Foundations.",
@@ -23,8 +23,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
-      <FloatingContact />
+      <body>
+        {children}
+        <MainWebsiteContact />
+      </body>
     </html>
   );
 }

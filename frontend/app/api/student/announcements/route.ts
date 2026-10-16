@@ -1,51 +1,63 @@
-import {
-  requireStudent,
-  errorResponse,
-  prisma,
-  NextResponse,
-} from "../_lib";
+import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const auth = await requireStudent();
+    const user = await getCurrentUser();
 
-    if ("response" in auth) {
-      return auth.response;
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: "Please log in." },
+        { status: 401 }
+      );
     }
 
-    const announcements =
-      await prisma.newsEvent.findMany({
-        where: {
-          published: true,
-          category: "ANNOUNCEMENT",
+    if (user.role !== "STUDENT" || user.status !== "ACTIVE") {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Active student access required.",
         },
+        { status: 403 }
+      );
+    }
 
-        orderBy: [
-          { displayOrder: "asc" },
-          { createdAt: "desc" },
-        ],
-
-        select: {
-          id: true,
-          title: true,
-          description: true,
-          imageUrl: true,
-          eventDate: true,
-          createdAt: true,
-        },
-      });
-
-    return NextResponse.json({
-      success: true,
-      announcements,
+    const announcements = await prisma.announcement.findMany({
+      where: { published: true },
+      orderBy: [
+        { createdAt: "desc" },
+      ],
     });
-  } catch (error) {
-    return errorResponse(
-      "Unable to load announcements.",
-      error
+
+    return NextResponse.json(
+      {
+        success: true,
+        announcements: announcements.map((item) => ({
+          id: item.id,
+          title: item.title,
+          message: item.message,
+          priority: item.priority,
+          createdAt: item.createdAt.toISOString(),
+          updatedAt: item.updatedAt.toISOString(),
+        })),
+      },
+      {
+        headers: { "Cache-Control": "no-store, max-age=0" },
+      }
+    );
+  } catch (e) {
+    console.error("Student announcements GET:", e);
+
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Unable to load announcements.",
+      },
+      { status: 500 }
     );
   }
 }

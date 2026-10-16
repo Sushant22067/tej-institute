@@ -15,7 +15,7 @@ type Payment = {
 type Fee = {
   id: string;
   title: string;
-  description?: string | null;
+  notes?: string | null;
   amount: number;
   paidAmount: number;
   balance: number;
@@ -508,9 +508,9 @@ export default function StaffFeesPage() {
 
                     {expandedFee === fee.id && (
                       <div className="mt-4 rounded-xl bg-gray-50 p-4">
-                        {fee.description && (
+                        {fee.notes && (
                           <p className="mb-3 text-sm text-gray-600">
-                            {fee.description}
+                            {fee.notes}
                           </p>
                         )}
                         <h4 className="mb-2 text-sm font-bold">

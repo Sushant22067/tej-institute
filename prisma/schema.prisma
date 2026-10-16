@@ -517,6 +517,20 @@ model FeePayment {
   @@index([transactionRef])
 }
 
+model Announcement {
+  id          String   @id @default(cuid())
+  title       String
+  message     String   @db.Text
+  priority    String   @default("NORMAL")
+  published   Boolean  @default(false)
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([published, createdAt])
+  @@index([createdById])
+}
+
 enum FeeStatus {
   PENDING
   PARTIAL

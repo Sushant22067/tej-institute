@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -74,22 +73,31 @@ export default function FeesPage() {
         const result = await response.json();
 
         if (!response.ok || !result.success) {
-          throw new Error(result.message || "Unable to load fee details.");
+          throw new Error(
+            result.message || "Unable to load fee details."
+          );
         }
 
-        if (!cancelled) setData(result);
+        if (!cancelled) {
+          setData(result);
+        }
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof Error ? err.message : "Something went wrong."
+            err instanceof Error
+              ? err.message
+              : "Something went wrong."
           );
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
 
     loadFees();
+
     return () => {
       cancelled = true;
     };
@@ -103,9 +111,11 @@ export default function FeesPage() {
         <p className="text-sm font-medium text-blue-600">
           STUDENT PORTAL
         </p>
+
         <h1 className="mt-1 text-2xl font-bold sm:text-3xl">
           Fees & Payments
         </h1>
+
         <p className="mt-2 text-sm text-gray-500">
           View your course fees, outstanding balance and payment history.
         </p>
@@ -121,7 +131,10 @@ export default function FeesPage() {
         </div>
       ) : !data?.configured ? (
         <div className="rounded-2xl border border-dashed p-8">
-          <h2 className="font-semibold">Fee records are not configured yet</h2>
+          <h2 className="font-semibold">
+            Fee records are not configured yet
+          </h2>
+
           <p className="mt-2 text-sm text-gray-500">
             {data?.message ??
               "Your institute has not configured fee records yet."}
@@ -134,11 +147,13 @@ export default function FeesPage() {
               title="Total Fees"
               value={money(data.totals.totalFee)}
             />
+
             <SummaryCard
               title="Amount Paid"
               value={money(data.totals.paid)}
               color="text-green-700"
             />
+
             <SummaryCard
               title="Outstanding"
               value={money(data.totals.balance)}
@@ -155,9 +170,13 @@ export default function FeesPage() {
               {fees.map((fee) => {
                 const total = Number(fee.totalAmount);
                 const paid = Number(fee.paidAmount);
+
                 const progress =
                   total > 0
-                    ? Math.min(100, Math.max(0, (paid / total) * 100))
+                    ? Math.min(
+                        100,
+                        Math.max(0, (paid / total) * 100)
+                      )
                     : 0;
 
                 return (
@@ -167,15 +186,23 @@ export default function FeesPage() {
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <h2 className="text-lg font-bold">{fee.title}</h2>
+                        <h2 className="text-lg font-bold">
+                          {fee.title}
+                        </h2>
+
                         <p className="mt-1 text-sm text-gray-500">
                           {fee.dueDate
-                            ? `Due ${new Date(fee.dueDate).toLocaleDateString("en-IN")}`
+                            ? `Due ${new Date(
+                                fee.dueDate
+                              ).toLocaleDateString("en-IN")}`
                             : "No due date specified"}
                         </p>
                       </div>
+
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyle(fee.status)}`}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyle(
+                          fee.status
+                        )}`}
                       >
                         {fee.status}
                       </span>
@@ -183,17 +210,30 @@ export default function FeesPage() {
 
                     <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3">
                       <div>
-                        <p className="text-xs text-gray-500">Total</p>
-                        <p className="mt-1 font-semibold">{money(total)}</p>
+                        <p className="text-xs text-gray-500">
+                          Total
+                        </p>
+
+                        <p className="mt-1 font-semibold">
+                          {money(total)}
+                        </p>
                       </div>
+
                       <div>
-                        <p className="text-xs text-gray-500">Paid</p>
+                        <p className="text-xs text-gray-500">
+                          Paid
+                        </p>
+
                         <p className="mt-1 font-semibold text-green-700">
                           {money(paid)}
                         </p>
                       </div>
+
                       <div className="col-span-2 sm:col-span-1">
-                        <p className="text-xs text-gray-500">Balance</p>
+                        <p className="text-xs text-gray-500">
+                          Balance
+                        </p>
+
                         <p className="mt-1 font-semibold text-red-600">
                           {money(Math.max(0, total - paid))}
                         </p>
@@ -209,7 +249,10 @@ export default function FeesPage() {
 
                     {fee.payments.length > 0 && (
                       <div className="mt-5 border-t pt-4">
-                        <h3 className="font-semibold">Payment history</h3>
+                        <h3 className="font-semibold">
+                          Payment history
+                        </h3>
+
                         <div className="mt-3 space-y-3">
                           {fee.payments.map((payment) => (
                             <div
@@ -220,10 +263,16 @@ export default function FeesPage() {
                                 <p className="font-medium">
                                   {money(payment.amount)}
                                 </p>
+
                                 <p className="text-gray-500">
-                                  {new Date(payment.paidAt).toLocaleDateString("en-IN")}
-                                  {payment.method ? ` · ${payment.method}` : ""}
+                                  {new Date(
+                                    payment.paidAt
+                                  ).toLocaleDateString("en-IN")}
+                                  {payment.method
+                                    ? ` · ${payment.method}`
+                                    : ""}
                                 </p>
+
                                 {payment.transactionRef && (
                                   <p className="text-xs text-gray-500">
                                     Ref: {payment.transactionRef}
@@ -269,6 +318,7 @@ function SummaryCard({
   return (
     <div className="rounded-2xl border bg-white p-5 shadow-sm">
       <p className="text-sm text-gray-500">{title}</p>
+
       <p className={`mt-2 text-xl font-bold sm:text-2xl ${color}`}>
         {value}
       </p>
