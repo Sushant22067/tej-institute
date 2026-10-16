@@ -49,6 +49,7 @@ model StudentProfile {
   assignments        StudentAssignment[]
   centre             Centre?             @relation(fields: [centreId], references: [id])
   user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fees               Fee[]
 
   @@index([centreId])
 }
@@ -76,7 +77,6 @@ model ParentStudent {
   @@index([parentId])
   @@index([studentId])
 }
-
 
 model Session {
   id        String   @id @default(cuid())
@@ -107,16 +107,16 @@ model OtpChallenge {
 }
 
 model FacultyProfile {
-  id           String   @id @default(cuid())
-  userId       String   @unique
-  employeeCode String?  @unique
+  id           String          @id @default(cuid())
+  userId       String          @unique
+  employeeCode String?         @unique
   designation  String?
   bio          String?
   photoUrl     String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
   permissions  Json?
-  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   courses      FacultyCourse[]
 }
 
@@ -129,22 +129,23 @@ model Course {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  batches     Batch[]
-  resources   Resource[]
-  subjects    Subject[]
-  faculty     FacultyCourse[]
+  batches   Batch[]
+  resources Resource[]
+  subjects  Subject[]
+  faculty   FacultyCourse[]
+  schedules Schedule[]
 
   @@index([active])
 }
 
 model FacultyCourse {
-  id               String         @id @default(cuid())
+  id               String   @id @default(cuid())
   facultyProfileId String
   courseId         String
-  assignedAt       DateTime       @default(now())
+  assignedAt       DateTime @default(now())
 
-  faculty          FacultyProfile @relation(fields: [facultyProfileId], references: [id], onDelete: Cascade)
-  course           Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  faculty FacultyProfile @relation(fields: [facultyProfileId], references: [id], onDelete: Cascade)
+  course  Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
   @@unique([facultyProfileId, courseId])
   @@index([facultyProfileId])
@@ -162,6 +163,7 @@ model Subject {
   chapters    Chapter[]
   course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
   tests       Test[]
+  schedules   Schedule[]
 
   @@unique([courseId, slug])
   @@unique([courseId, name])
@@ -195,6 +197,7 @@ model Batch {
   updatedAt   DateTime     @updatedAt
   course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
   enrollments Enrollment[]
+  schedules   Schedule[]
 
   @@index([courseId])
   @@index([active])
@@ -209,6 +212,7 @@ model Enrollment {
   endedAt   DateTime?
   batch     Batch            @relation(fields: [batchId], references: [id], onDelete: Cascade)
   student   StudentProfile   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  fees      Fee[]
 
   @@unique([studentId, batchId])
   @@index([studentId])
@@ -425,21 +429,100 @@ model FreeResourceVisitor {
 }
 
 model NewsEvent {
-  id          String   @id @default(cuid())
-  title       String
-  description String?
-  category    NewsEventCategory
-  imageUrl    String
-  eventDate   DateTime?
-  published   Boolean  @default(true)
-  displayOrder Int     @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String            @id @default(cuid())
+  title        String
+  description  String?
+  category     NewsEventCategory
+  imageUrl     String
+  eventDate    DateTime?
+  published    Boolean           @default(true)
+  displayOrder Int               @default(0)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
 
   @@index([published])
   @@index([category])
   @@index([eventDate])
   @@index([createdAt])
+}
+
+model Schedule {
+  id String @id @default(cuid())
+
+  batchId   String
+  subjectId String?
+
+  title     String
+  dayOfWeek Int // 0 = Sunday, 1 = Monday ... 6 = Saturday
+  startTime String // Example: "09:00"
+  endTime   String // Example: "10:30"
+
+  room    String?
+  teacher String?
+  notes   String?
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  batch    Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  subject  Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  course   Course?  @relation(fields: [courseId], references: [id])
+  courseId String?
+
+  @@index([batchId, dayOfWeek])
+  @@index([subjectId])
+  @@index([isActive])
+}
+
+model Fee {
+  id           String  @id @default(cuid())
+  studentId    String
+  enrollmentId String?
+
+  title       String
+  totalAmount Decimal   @db.Decimal(10, 2)
+  paidAmount  Decimal   @default(0) @db.Decimal(10, 2)
+  dueDate     DateTime?
+  status      FeeStatus @default(PENDING)
+  notes       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  enrollment Enrollment?    @relation(fields: [enrollmentId], references: [id], onDelete: SetNull)
+  payments   FeePayment[]
+
+  @@index([studentId, status])
+  @@index([enrollmentId])
+  @@index([dueDate])
+}
+
+model FeePayment {
+  id             String   @id @default(cuid())
+  feeId          String
+  amount         Decimal  @db.Decimal(10, 2)
+  paidAt         DateTime @default(now())
+  method         String?
+  transactionRef String?
+  receiptUrl     String?
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  fee Fee @relation(fields: [feeId], references: [id], onDelete: Cascade)
+
+  @@index([feeId, paidAt])
+  @@index([transactionRef])
+}
+
+enum FeeStatus {
+  PENDING
+  PARTIAL
+  PAID
+  OVERDUE
+  CANCELLED
 }
 
 enum UserRole {
