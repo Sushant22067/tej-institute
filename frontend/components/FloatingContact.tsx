@@ -1,7 +1,7 @@
 "use client";
 
-const WHATSAPP_NUMBER = "919541877484";
-const PHONE_NUMBER = "919876543210";
+const WHATSAPP_NUMBER = "919270730055";
+const PHONE_NUMBER = "919594533429";
 const INSTAGRAM_USERNAME = "tej_institute";
 
 export default function FloatingContact() {
