@@ -11,8 +11,9 @@ type StaffShellProps = {
 };
 
 const navigation = [
-  { label: "Overview", href: "/staff", icon: "layout-dashboard" },
+  { label: "Master Dashboard", href: "/staff", icon: "layout-dashboard" },
   { label: "Students", href: "/staff/students", icon: "users" },
+  { label: "Fees", href: "/staff/fees", icon: "dollar-sign" },
   { label: "Faculty", href: "/staff/faculty", icon: "graduation-cap" },
   { label: "Courses", href: "/staff/courses", icon: "book-open" },
   { label: "Resources", href: "/staff/resources", icon: "folder-open" },
