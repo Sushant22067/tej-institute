@@ -531,6 +531,33 @@ model Announcement {
   @@index([createdById])
 }
 
+
+model Testimonial {
+  id             String   @id @default(cuid())
+  name           String
+  category       String
+  text           String   @db.Text
+
+  mediaType      String   @default("TEXT")
+  driveFileId    String?
+  driveFolderId  String?
+  mediaUrl       String?
+  thumbnailUrl   String?
+  fileName       String?
+  fileSize       Int?
+  mimeType       String?
+
+  published      Boolean  @default(false)
+  displayOrder   Int      @default(0)
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([published, displayOrder])
+  @@index([createdAt])
+  @@index([driveFileId])
+}
+
 enum FeeStatus {
   PENDING
   PARTIAL
