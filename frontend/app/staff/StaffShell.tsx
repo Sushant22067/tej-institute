@@ -18,6 +18,7 @@ const navigation = [
   { label: "Courses", href: "/staff/courses", icon: "book-open" },
   { label: "Resources", href: "/staff/resources", icon: "folder-open" },
   { label: "News & Events", href: "/staff/news-events", icon: "calendar-days" },
+  { label: "Testimonials", href: "/staff/testimonials", icon: "graduation-cap" },
   { label: "Announcements", href: "/staff/announcements", icon: "megaphone" },
   { label: "Attendance", href: "/staff/attendance", icon: "clipboard-check" },
   { label: "Enquiries", href: "/staff/enquiries", icon: "message-circle" },
