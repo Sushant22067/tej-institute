@@ -24,6 +24,7 @@ const navigation = [
   { label: "Enquiries", href: "/staff/enquiries", icon: "message-circle" },
   { label: "Results", href: "/staff/results", icon: "chart-no-axes-column" },
   { label: "Assignments", href: "/staff/assignments", icon: "file-check" },
+  { label: "TSTS", href: "/staff/tsts", icon: "book-open" },
 ];
 
 const secondaryNavigation = [

@@ -558,6 +558,38 @@ model Testimonial {
   @@index([driveFileId])
 }
 
+model TSTSRegistration {
+  id                 String   @id @default(cuid())
+  registrationNo     String   @unique
+
+  studentName        String
+  dateOfBirth        DateTime
+  gender             String
+  currentClass       String
+  schoolName         String
+  schoolBoard        String?
+  previousPercentage Float?
+
+  studentEmail       String
+  studentPhone       String
+  parentName         String
+  parentPhone        String
+  address            String
+  city               String
+
+  guardianConsent    Boolean  @default(false)
+  emailSent          Boolean  @default(false)
+  emailSentAt        DateTime?
+  status             String   @default("REGISTERED")
+
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([studentName])
+  @@index([studentEmail])
+  @@index([createdAt])
+}
+
 enum FeeStatus {
   PENDING
   PARTIAL
