@@ -217,3 +217,236 @@ img {
   font-size: 8px !important;
   background: rgba(255,255,255,0.8) !important;
 }
+/* ==========================================
+   TEJ INSTITUTE ANNOUNCEMENT BAR
+   ========================================== */
+
+.tej-announcement {
+  position: relative;
+  z-index: 40;
+  width: 100%;
+  background: #102d52;
+  color: #ffffff;
+  border-bottom: 2px solid #eab84c;
+}
+
+.tej-announcement-inner {
+  width: 100%;
+  max-width: 1440px;
+  min-height: 54px;
+  margin: 0 auto;
+  padding: 9px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+}
+
+.tej-announcement-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #f4ca70;
+}
+
+.tej-announcement-live-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #f4ca70;
+  box-shadow: 0 0 0 4px rgba(244, 202, 112, 0.14);
+}
+
+.tej-announcement-content {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.tej-announcement-category {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #f4ca70;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+}
+
+.tej-announcement-message {
+  margin: 0;
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 500;
+  animation: tej-announcement-fade 0.3s ease;
+}
+
+.tej-announcement-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.tej-announcement-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 5px;
+  background: #f4ca70;
+  color: #102d52;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.tej-announcement-link:hover {
+  background: #ffdc92;
+  transform: translateY(-1px);
+}
+
+.tej-announcement-link:focus-visible,
+.tej-announcement-control:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.tej-announcement-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tej-announcement-control {
+  width: 27px;
+  height: 27px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  background: transparent;
+  color: #ffffff;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.tej-announcement-control:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.tej-announcement-count {
+  min-width: 27px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 10px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes tej-announcement-fade {
+  from {
+    opacity: 0.35;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  .tej-announcement-inner {
+    gap: 12px;
+    padding: 9px 16px;
+  }
+
+  .tej-announcement-content {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .tej-announcement-category {
+    display: none;
+  }
+
+  .tej-announcement-actions {
+    gap: 8px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .tej-announcement-inner {
+    min-height: 0;
+    padding: 10px 12px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .tej-announcement-label {
+    font-size: 10px;
+    letter-spacing: 0.6px;
+  }
+
+  .tej-announcement-live-dot {
+    width: 7px;
+    height: 7px;
+  }
+
+  .tej-announcement-content {
+    flex: 1 1 100%;
+    order: 2;
+  }
+
+  .tej-announcement-message {
+    font-size: 12px;
+  }
+
+  .tej-announcement-actions {
+    display: contents;
+  }
+
+  .tej-announcement-link {
+    order: 3;
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+
+  .tej-announcement-controls {
+    margin-left: auto;
+    order: 4;
+  }
+
+  .tej-announcement-control {
+    width: 25px;
+    height: 25px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tej-announcement-message {
+    animation: none;
+  }
+
+  .tej-announcement-link {
+    transition: none;
+  }
+}

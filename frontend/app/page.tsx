@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-
+import AnnouncementBar from "@/components/AnnouncementBar";
 import Header from "@/components/Header";
 import Hero from "@/components/Hero";
 import Courses from "@/components/Courses";
@@ -70,6 +70,9 @@ export default async function Home() {
     >
       {/* Header */}
       <Header />
+
+      {/* Announcement Bar */}
+      <AnnouncementBar />
 
       {/* Hero */}
       <Hero />
