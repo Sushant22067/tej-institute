@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { randomBytes } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { createTSTSAdmitCard, emailTSTSAdmitCard } from "@/lib/tsts";
+import { createTSTSRegistrationWithRollNumber } from "@/lib/tsts-roll-number";
 
 export const runtime = "nodejs";
 
@@ -106,9 +107,8 @@ export async function POST(request: Request) {
       }
     }
 
-    const registration = await prisma.tSTSRegistration.create({
-      data: {
-        registrationNo: `TSTS-${new Date().getFullYear()}-${randomBytes(4).toString("hex").toUpperCase()}`,
+    const registration = await createTSTSRegistrationWithRollNumber({
+        registrationNo: `TSTS-${new Date().getFullYear()}-${randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`,
         studentName,
         dateOfBirth: dob,
         gender,
@@ -123,7 +123,6 @@ export async function POST(request: Request) {
         address,
         city,
         guardianConsent: consent,
-      },
     });
 
     try {
@@ -138,6 +137,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         registrationNo: registration.registrationNo,
+        rollNumber: registration.rollNumber,
         message: "Registration successful. Your admit card has been emailed.",
       });
     } catch (mailError) {
@@ -146,6 +146,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         registrationNo: registration.registrationNo,
+        rollNumber: registration.rollNumber,
         emailSent: false,
         message: "Registration saved, but email delivery failed. Contact the institute with your registration number.",
       });

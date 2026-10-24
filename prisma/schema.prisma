@@ -576,7 +576,7 @@ model TSTSRegistration {
   parentPhone        String
   address            String
   city               String
-
+  rollNumber         String?  @unique
   guardianConsent    Boolean  @default(false)
   emailSent          Boolean  @default(false)
   emailSentAt        DateTime?

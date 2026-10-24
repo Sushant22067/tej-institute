@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 type Registration = {
   id: string;
   registrationNo: string;
+  rollNumber: string | null;
   studentName: string;
   dateOfBirth: string;
   gender: string;
@@ -92,7 +93,7 @@ export default function TSTSAdminPage() {
       const anchor = document.createElement("a");
 
       anchor.href = url;
-      anchor.download = `TSTS-Admit-Card-${row.registrationNo}.pdf`;
+      anchor.download = `TSTS-Admit-Card-${row.rollNumber || row.registrationNo}.pdf`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -214,7 +215,7 @@ export default function TSTSAdminPage() {
                 setPage(1);
                 setSearch(event.target.value);
               }}
-              placeholder="Search name, registration number, email, phone or school"
+              placeholder="Search name, roll number, registration number, email, phone or school"
             />
 
             <select
@@ -260,6 +261,7 @@ export default function TSTSAdminPage() {
                   <tr key={row.id} className="align-top hover:bg-slate-50">
                     <td className="p-3">
                       <p className="font-semibold">{row.registrationNo}</p>
+                      <p className="mt-1 text-xs font-semibold text-blue-800">Roll No: {row.rollNumber || "Assign on PDF"}</p>
                     </td>
                     <td className="p-3">
                       <p className="font-semibold">{row.studentName}</p>
@@ -344,7 +346,7 @@ export default function TSTSAdminPage() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-bold">Edit registration</h2>
-                  <p className="mt-1 text-sm text-slate-500">{editing.registrationNo}</p>
+                  <p className="mt-1 text-sm text-slate-500">{editing.registrationNo} · Roll No: {editing.rollNumber || "Assign on PDF"}</p>
                 </div>
                 <button
                   onClick={() => setEditing(null)}
