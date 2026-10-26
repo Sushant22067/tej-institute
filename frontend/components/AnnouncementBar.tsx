@@ -30,7 +30,7 @@ const announcements = [
     label: "TSTS Results Out",
     message: "Check out the latest TSTS results!",
     buttonText: "View Results",
-    href: "https://www.tejinstitute.in/tsts/results",
+    href: "https://www.tejinstitute.in/tsts/result",
   },
 ];
 
