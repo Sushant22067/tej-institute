@@ -25,6 +25,13 @@ const announcements = [
     buttonText: "Learn More",
     href: "https://test.tejinstitute.in",
   },
+  {
+    id: 3,
+    label: "TSTS Results Out",
+    message: "Check out the latest TSTS results!",
+    buttonText: "View Results",
+    href: "https://www.tejinstitute.in/tsts/results",
+  },
 ];
 
 const ROTATION_INTERVAL = 5000;
