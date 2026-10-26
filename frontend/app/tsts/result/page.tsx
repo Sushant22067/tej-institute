@@ -569,7 +569,7 @@ export default function TSTSResultPage() {
                 </p>
 
                 <a
-                  href="https://wa.me/918333333928?text=Hello%20TEJ%20Institute%2C%20I%20would%20like%20to%20discuss%20academic%20and%20career%20counselling."
+                  href="https://wa.me/919270730055?text=Hello%20TEJ%20Institute%2C%20I%20would%20like%20to%20discuss%20academic%20and%20career%20counselling."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-7 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-4 text-center text-sm font-extrabold text-blue-950 shadow-xl transition hover:bg-amber-300 sm:mt-8 sm:inline-flex sm:w-auto sm:px-7 sm:text-base"

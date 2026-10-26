@@ -26,7 +26,7 @@ const announcements = [
     href: "https://test.tejinstitute.in",
   },
   {
-    id: 3,
+    id: 4,
     label: "TSTS Results Out",
     message: "Check out the latest TSTS results!",
     buttonText: "View Results",
