@@ -577,6 +577,9 @@ model TSTSRegistration {
   address            String
   city               String
   rollNumber         String?  @unique
+  resultMarks        Float?
+  resultStatus       String?
+  resultPublished    Boolean  @default(false)
   guardianConsent    Boolean  @default(false)
   emailSent          Boolean  @default(false)
   emailSentAt        DateTime?
