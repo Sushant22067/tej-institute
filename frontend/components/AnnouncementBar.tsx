@@ -5,28 +5,28 @@ import Link from "next/link";
 
 const announcements = [
   {
-    id: 1,
+    id: 2 ,
     label: "SCHOLARSHIP EXAM",
     message: "Registration is now open for the TEJ Scholarship Examination!",
     buttonText: "Register Now",
     href: "https://www.tejinstitute.in/tsts/register",
   },
   {
-    id: 2,
+    id: 3,
     label: "NEW BATCH",
     message: "Admissions are open for our upcoming batches.",
     buttonText: "Explore Courses",
     href: "/courses",
   },
   {
-    id: 3,
+    id: 4 ,
     label: "TEST SERIES",
     message: "Stay prepared with our upcoming test series.",
     buttonText: "Learn More",
     href: "https://test.tejinstitute.in",
   },
   {
-    id: 4,
+    id: 1,
     label: "TSTS Results Out",
     message: "Check out the latest TSTS results!",
     buttonText: "View Results",
