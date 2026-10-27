@@ -585,6 +585,29 @@ model TSTSRegistration {
   emailSentAt        DateTime?
   status             String   @default("REGISTERED")
 
+  physicsMarks       Float?
+  chemistryMarks     Float?
+  biologyMarks       Float?
+  mathematicsMarks   Float?
+  englishMarks       Float?
+  mentalAbilityMarks Float?
+
+  physicsMaxMarks       Float?
+  chemistryMaxMarks     Float?
+  biologyMaxMarks       Float?
+  mathematicsMaxMarks   Float?
+  englishMaxMarks       Float?
+  mentalAbilityMaxMarks Float?
+
+  physicsGrade          String?
+  chemistryGrade        String?
+  biologyGrade          String?
+  mathematicsGrade      String?
+  englishGrade          String?
+  mentalAbilityGrade    String?
+
+  overallGrade          String?
+
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 

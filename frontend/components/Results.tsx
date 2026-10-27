@@ -4,272 +4,261 @@ import { useEffect, useState } from "react";
 
 const resultSlides = [
   {
-    year: "2022",
-    image: "/images/results-2022.png",
-  },
-  {
-    year: "2023",
-    image: "/images/results-2023.png",
-  },
-  {
     year: "2024",
-    image: "/images/results-2024.png",
+    image: "/images/results-2024.jpeg",
+    label: "Academic Results",
   },
   {
     year: "2025",
-    image: "/images/results-2025.png",
+    image: "/images/results-2025.jpeg",
+    label: "Academic Results",
   },
   {
     year: "2026",
-    image: "/images/results-2026.png",
+    image: "/images/results-2026.jpeg",
+    label: "Academic Results",
   },
 ];
 
 export default function Results() {
   const [activeSlide, setActiveSlide] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
 
   useEffect(() => {
+    if (isPaused) return;
+
     const timer = setInterval(() => {
-      setActiveSlide((current) =>
-        current === resultSlides.length - 1 ? 0 : current + 1
-      );
-    }, 3500);
+      setActiveSlide((current) => (current + 1) % resultSlides.length);
+    }, 5000);
 
     return () => clearInterval(timer);
-  }, []);
+  }, [isPaused]);
+
+  const activeResult = resultSlides[activeSlide];
 
   return (
     <section
       id="results"
-      className="scroll-mt-24 bg-[#07111f]"
+      className="scroll-mt-24 overflow-hidden bg-[#07111f] py-20 sm:py-24 lg:py-28"
     >
-      {/* =========================
-          HEADER
-      ========================== */}
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
 
-      <div className="mx-auto max-w-7xl px-5 pt-24 lg:px-8">
+        {/* Section heading */}
+        <div className="mb-10 flex flex-col justify-between gap-6 sm:mb-12 lg:flex-row lg:items-end">
 
-        <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
+          <div className="max-w-3xl">
+            <div className="mb-5 flex items-center gap-3">
+              <span className="h-px w-10 bg-cyan-400" />
 
-          <div>
-            <p className="text-xs font-black uppercase tracking-[0.2em] text-cyan-400">
-              TEJ Institute
-            </p>
+              <p className="text-xs font-bold uppercase tracking-[0.25em] text-cyan-400">
+                TEJ Institute
+              </p>
+            </div>
 
-            <h2 className="mt-4 text-4xl font-black tracking-tight text-white sm:text-5xl">
-              Our Results
+            <h2 className="text-4xl font-black leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
+              Results that
+              <span className="block text-cyan-400">
+                speak for themselves.
+              </span>
             </h2>
 
-            <p className="mt-4 max-w-2xl text-lg leading-8 text-slate-400">
-              A journey of learning, preparation and achievement.
+            <p className="mt-5 max-w-2xl text-base leading-8 text-slate-400 sm:text-lg">
+              Every result represents dedication, consistent effort,
+              and the pursuit of academic excellence.
             </p>
           </div>
 
-          <p className="text-sm font-semibold text-slate-500">
-            2022 — Present
-          </p>
+          {/* Current year indicator */}
+          <div className="flex items-center gap-4 lg:pb-2">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-white/[0.04]">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                className="h-5 w-5 text-cyan-400"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 19V5m0 14h16M8 15l4-4 3 3 5-7"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
 
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                Celebrating achievements
+              </p>
+              <p className="mt-1 text-xl font-bold text-white">
+                {activeResult.year}
+              </p>
+            </div>
+          </div>
         </div>
 
-      </div>
-
-      {/* =========================
-          SLIDER
-      ========================== */}
-
-      <div className="relative mt-10 h-[560px] overflow-hidden sm:h-[620px] lg:h-[680px]">
-
-        {/* Sliding track */}
-
+        {/* Results image showcase */}
         <div
-          className="flex h-full transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-          style={{
-            transform: `translateX(-${activeSlide * 100}%)`,
+          className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0b1728] shadow-2xl shadow-black/30 sm:rounded-3xl"
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+          onFocus={() => setIsPaused(true)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              setIsPaused(false);
+            }
           }}
         >
-
-          {resultSlides.map((slide) => (
-            <div
-              key={slide.year}
-              className="relative h-full min-w-full shrink-0"
-            >
-
-              <img
-                src={slide.image}
-                alt={`TEJ Institute results ${slide.year}`}
-                className="h-full w-full object-cover"
-              />
-
-            </div>
-          ))}
-
-        </div>
-
-        {/* Very subtle bottom gradient ONLY for navigation */}
-
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-32 bg-gradient-to-t from-black/50 to-transparent" />
-
-        {/* =========================
-            YEAR NAVIGATION
-        ========================== */}
-
-        <div className="absolute bottom-7 left-0 right-0 z-30">
-
-          <div className="mx-auto flex max-w-7xl items-center justify-between px-5 lg:px-8">
-
-            <div className="flex items-center gap-2 overflow-x-auto">
-
-              {resultSlides.map((slide, index) => (
-                <button
-                  key={slide.year}
-                  type="button"
-                  onClick={() => setActiveSlide(index)}
-                  className={`shrink-0 rounded-full px-5 py-2.5 text-sm font-black transition-all duration-300 ${
-                    activeSlide === index
-                      ? "bg-white text-slate-950"
-                      : "border border-white/30 bg-black/20 text-white backdrop-blur-md hover:bg-white/10"
-                  }`}
-                >
-                  {slide.year}
-                </button>
-              ))}
-
+          {/* Image header */}
+          <div className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-4 sm:px-7 sm:py-5">
+            <div>
+              <p className="text-sm font-bold text-white sm:text-base">
+                {activeResult.label}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                TEJ Institute · {activeResult.year}
+              </p>
             </div>
 
-            <div className="ml-4 hidden items-center gap-2 text-sm font-bold sm:flex">
-
-              <span className="text-cyan-400">
-                {String(activeSlide + 1).padStart(2, "0")}
+            <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2">
+              <span className="h-2 w-2 rounded-full bg-cyan-400" />
+              <span className="text-xs font-semibold text-slate-300">
+                Our achievements
               </span>
+            </div>
+          </div>
 
-              <span className="text-white/40">
-                /
-              </span>
+          {/* Images: natural dimensions, no cropping */}
+          <div className="relative">
+            {resultSlides.map((slide, index) => (
+              <div
+                key={slide.year}
+                className={
+                  index === activeSlide
+                    ? "block"
+                    : "hidden"
+                }
+                aria-hidden={index !== activeSlide}
+              >
+                <img
+                  src={slide.image}
+                  alt={`TEJ Institute academic results for ${slide.year}`}
+                  className="block h-auto w-full object-contain"
+                  loading={index === 0 ? "eager" : "lazy"}
+                  decoding="async"
+                />
+              </div>
+            ))}
+          </div>
 
-              <span className="text-white/70">
+          {/* Image navigation */}
+          <div className="flex flex-col gap-5 border-t border-white/10 bg-[#0b1728] px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
+                Browse results
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {resultSlides.map((slide, index) => (
+                  <button
+                    key={slide.year}
+                    type="button"
+                    onClick={() => setActiveSlide(index)}
+                    aria-pressed={activeSlide === index}
+                    aria-label={`Show results for ${slide.year}`}
+                    className={`rounded-full px-5 py-2.5 text-sm font-bold transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b1728] ${
+                      activeSlide === index
+                        ? "bg-cyan-400 text-slate-950 shadow-lg shadow-cyan-400/10"
+                        : "border border-white/10 bg-white/[0.03] text-slate-300 hover:border-white/30 hover:bg-white/10"
+                    }`}
+                  >
+                    {slide.year}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Previous / Next */}
+            <div className="flex items-center justify-between gap-4 sm:justify-end">
+              <p className="text-sm font-medium tabular-nums text-slate-500">
+                <span className="text-white">
+                  {String(activeSlide + 1).padStart(2, "0")}
+                </span>
+                {" / "}
                 {String(resultSlides.length).padStart(2, "0")}
-              </span>
+              </p>
 
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveSlide(
+                      (activeSlide - 1 + resultSlides.length) %
+                        resultSlides.length
+                    )
+                  }
+                  aria-label="Previous results"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-white transition hover:border-cyan-400 hover:bg-cyan-400 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    className="h-5 w-5"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="m15 18-6-6 6-6"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveSlide(
+                      (activeSlide + 1) % resultSlides.length
+                    )
+                  }
+                  aria-label="Next results"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-white transition hover:border-cyan-400 hover:bg-cyan-400 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    className="h-5 w-5"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="m9 18 6-6-6-6"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+              </div>
             </div>
-
           </div>
-
         </div>
 
-      </div>
+        {/* Closing message */}
+        <div className="mt-8 flex flex-col gap-3 text-center sm:mt-10 sm:flex-row sm:items-center sm:justify-between sm:text-left">
+          <p className="text-sm leading-7 text-slate-400">
+            Years of effort. Countless milestones. A shared commitment to excellence.
+          </p>
 
-      {/* =========================
-          OVERALL ACHIEVEMENTS
-      ========================== */}
-
-      <div className="mx-auto max-w-7xl px-5 pb-20 lg:px-8">
-
-        <div className="overflow-hidden rounded-[26px] border border-white/10 bg-white/[0.05]">
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4">
-
-            {/* Students */}
-
-            <div className="border-b border-white/10 p-6 sm:border-r lg:border-b-0">
-
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500">
-                Students
-              </p>
-
-              <p className="mt-2 text-4xl font-black text-white">
-                80
-              </p>
-
-              <p className="mt-1 text-sm text-slate-500">
-                Students guided
-              </p>
-
-            </div>
-
-            {/* Results */}
-
-            <div className="border-b border-white/10 p-6 lg:border-r lg:border-b-0">
-
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500">
-                Results
-              </p>
-
-              <p className="mt-2 text-4xl font-black text-cyan-400">
-                75
-              </p>
-
-              <p className="mt-1 text-sm text-slate-500">
-                Academic achievements
-              </p>
-
-            </div>
-
-            {/* Top Scores */}
-
-            <div className="border-b border-white/10 p-6 sm:border-r sm:border-b-0">
-
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500">
-                Top Scores
-              </p>
-
-              <p className="mt-2 text-4xl font-black text-white">
-                30
-              </p>
-
-              <p className="mt-1 text-sm text-slate-500">
-                Outstanding performances
-              </p>
-
-            </div>
-
-            {/* Achievements */}
-
-            <div className="p-6">
-
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500">
-                Achievements
-              </p>
-
-              <p className="mt-2 text-4xl font-black text-cyan-400">
-                25
-              </p>
-
-              <p className="mt-1 text-sm text-slate-500">
-                Milestones achieved
-              </p>
-
-            </div>
-
-          </div>
-
-          {/* Achievement progress bar */}
-
-          <div className="border-t border-white/10 px-6 py-5">
-
-            <div className="flex items-center justify-between">
-
-              <span className="text-xs font-bold uppercase tracking-[0.15em] text-slate-500">
-                Overall Achievement
-              </span>
-
-              <span className="text-xs font-bold text-cyan-400">
-                85%
-              </span>
-
-            </div>
-
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
-
-              <div className="h-full w-[78%] rounded-full bg-gradient-to-r from-blue-600 to-cyan-400" />
-
-            </div>
-
-          </div>
-
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">
+            Learn · Achieve · Excel
+          </p>
         </div>
-
       </div>
-
     </section>
   );
 }
