@@ -181,7 +181,7 @@ export default function TSTSResultPage() {
                 </label>
 
                 <label className="block text-sm font-semibold text-slate-700">
-                  Date of Birth
+                  Date of Birth / Date of Exam
                   <input
                     required
                     type="date"

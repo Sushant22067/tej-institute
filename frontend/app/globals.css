@@ -450,3 +450,24 @@ img {
     transition: none;
   }
 }
+
+.field {
+  display: block;
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.75rem;
+  padding: 0.85rem 1rem;
+  background: white;
+  color: #0f172a;
+  outline: none;
+}
+
+.field:focus {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 2px rgb(29 78 216 / 12%);
+}
+
+.field:disabled,
+.field:read-only {
+  cursor: default;
+}
