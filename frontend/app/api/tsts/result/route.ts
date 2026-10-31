@@ -5,45 +5,112 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function parseDate(value: unknown): Date | null {
+  if (typeof value !== "string") return null;
+
+  const dateText = value.trim();
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText)) {
+    return null;
+  }
+
+  const date = new Date(`${dateText}T00:00:00.000Z`);
+
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== dateText
+  ) {
+    return null;
+  }
+
+  return date;
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => null);
-    const rollNumber =
-      typeof body?.rollNumber === "string" ? body.rollNumber.trim() : "";
-    const dobText =
-      typeof body?.dateOfBirth === "string" ? body.dateOfBirth.trim() : "";
 
+    const rollNumber =
+      typeof body?.rollNumber === "string"
+        ? body.rollNumber.trim()
+        : "";
+
+    const dobText =
+      typeof body?.dateOfBirth === "string"
+        ? body.dateOfBirth.trim()
+        : "";
+
+    const examDateText =
+      typeof body?.examDate === "string"
+        ? body.examDate.trim()
+        : "";
+
+    // Validate roll number
     if (!/^\d{8}$/.test(rollNumber)) {
       return NextResponse.json(
-        { success: false, message: "Enter a valid 8-digit roll number." },
+        {
+          success: false,
+          message: "Enter a valid 8-digit roll number.",
+        },
         { status: 400 }
       );
     }
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dobText)) {
-      return NextResponse.json(
-        { success: false, message: "Enter a valid date of birth." },
-        { status: 400 }
-      );
-    }
-
-    const dob = new Date(`${dobText}T00:00:00.000Z`);
+    // Require exactly one verification date
     if (
-      Number.isNaN(dob.getTime()) ||
-      dob.toISOString().slice(0, 10) !== dobText
+      (!dobText && !examDateText) ||
+      (dobText && examDateText)
     ) {
       return NextResponse.json(
-        { success: false, message: "Enter a valid date of birth." },
+        {
+          success: false,
+          message:
+            "Provide either your date of birth or your date of examination.",
+        },
         { status: 400 }
       );
     }
 
-    const nextDay = new Date(dob.getTime() + 86400000);
+    const isDOBVerification = Boolean(dobText);
+    const verificationDate = parseDate(
+      isDOBVerification ? dobText : examDateText
+    );
+
+    if (!verificationDate) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: isDOBVerification
+            ? "Enter a valid date of birth."
+            : "Enter a valid date of examination.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const nextDay = new Date(
+      verificationDate.getTime() + 24 * 60 * 60 * 1000
+    );
+
+    // Match the selected verification method against the database
+    const dateCondition = isDOBVerification
+      ? {
+          dateOfBirth: {
+            gte: verificationDate,
+            lt: nextDay,
+          },
+        }
+      : {
+          examDate: {
+            gte: verificationDate,
+            lt: nextDay,
+          },
+        };
 
     const candidate = await prisma.tSTSRegistration.findFirst({
       where: {
         rollNumber,
-        dateOfBirth: { gte: dob, lt: nextDay },
+        ...dateCondition,
       },
       select: {
         studentName: true,
@@ -51,25 +118,32 @@ export async function POST(request: NextRequest) {
         registrationNo: true,
         currentClass: true,
         schoolName: true,
+
         resultMarks: true,
         resultStatus: true,
         resultPublished: true,
         overallGrade: true,
+
         physicsMarks: true,
         physicsMaxMarks: true,
         physicsGrade: true,
+
         chemistryMarks: true,
         chemistryMaxMarks: true,
         chemistryGrade: true,
+
         biologyMarks: true,
         biologyMaxMarks: true,
         biologyGrade: true,
+
         mathematicsMarks: true,
         mathematicsMaxMarks: true,
         mathematicsGrade: true,
+
         englishMarks: true,
         englishMaxMarks: true,
         englishGrade: true,
+
         mentalAbilityMarks: true,
         mentalAbilityMaxMarks: true,
         mentalAbilityGrade: true,
@@ -81,12 +155,13 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           message:
-            "The details do not match our records. Please check your roll number and date of birth.",
+            "The details do not match our records. Please check your roll number and verification date.",
         },
         { status: 401 }
       );
     }
 
+    // Do not disclose marks until the result is published
     if (
       !candidate.resultPublished ||
       candidate.resultMarks === null ||
@@ -150,7 +225,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         success: true,
         published: false,
-        message: "Your result is being prepared. Please check again later.",
+        message:
+          "Your result is being prepared. Please check again later.",
       });
     }
 
@@ -176,14 +252,20 @@ export async function POST(request: NextRequest) {
           status: candidate.resultStatus,
         },
       },
-      { headers: { "Cache-Control": "no-store, max-age=0" } }
+      {
+        headers: {
+          "Cache-Control": "no-store, max-age=0",
+        },
+      }
     );
   } catch (error) {
     console.error("TSTS result lookup failed:", error);
+
     return NextResponse.json(
       {
         success: false,
-        message: "Unable to check the result right now. Please try again later.",
+        message:
+          "Unable to check the result right now. Please try again later.",
       },
       { status: 500 }
     );

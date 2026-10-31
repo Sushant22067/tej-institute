@@ -40,7 +40,10 @@ const input =
 
 export default function TSTSResultPage() {
   const [rollNumber, setRollNumber] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [verificationMethod, setVerificationMethod] = useState<
+    "dob" | "examDate"
+  >("dob");
+  const [verificationDate, setVerificationDate] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [result, setResult] = useState<Result | null>(null);
@@ -55,19 +58,31 @@ export default function TSTSResultPage() {
       return;
     }
 
-    if (!dateOfBirth) {
-      setMessage("Please select your date of birth.");
+    if (!verificationDate) {
+      setMessage(
+        verificationMethod === "dob"
+          ? "Please select your date of birth."
+          : "Please select your date of examination."
+      );
       return;
     }
 
     setLoading(true);
 
     try {
+      const verificationPayload =
+        verificationMethod === "dob"
+          ? { dateOfBirth: verificationDate }
+          : { examDate: verificationDate };
+
       const response = await fetch("/api/tsts/result", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
-        body: JSON.stringify({ rollNumber, dateOfBirth }),
+        body: JSON.stringify({
+          rollNumber,
+          ...verificationPayload,
+        }),
       });
 
       const data: ApiResponse = await response.json();
@@ -98,7 +113,8 @@ export default function TSTSResultPage() {
 
   function resetPage() {
     setRollNumber("");
-    setDateOfBirth("");
+    setVerificationDate("");
+    setVerificationMethod("dob");
     setMessage("");
     setResult(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -155,8 +171,9 @@ export default function TSTSResultPage() {
                 Verify Your Details
               </h3>
               <p className="mt-2 text-sm leading-6 text-slate-600">
-                Enter the roll number assigned by TEJ Institute and your
-                registered date of birth.
+                Enter the roll number assigned by TEJ Institute and verify
+                your identity using either your registered date of birth or
+                your date of examination.
               </p>
 
               <form onSubmit={checkResult} className="mt-6 space-y-5">
@@ -172,7 +189,9 @@ export default function TSTSResultPage() {
                     pattern="[0-9]{8}"
                     value={rollNumber}
                     onChange={(event) => {
-                      setRollNumber(event.target.value.replace(/\D/g, "").slice(0, 8));
+                      setRollNumber(
+                        event.target.value.replace(/\D/g, "").slice(0, 8)
+                      );
                       setMessage("");
                     }}
                     placeholder="Enter your roll number"
@@ -180,24 +199,77 @@ export default function TSTSResultPage() {
                   />
                 </label>
 
+                <div>
+                  <p className="text-sm font-semibold text-slate-700">
+                    Choose Verification Method
+                  </p>
+
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVerificationMethod("dob");
+                        setVerificationDate("");
+                        setMessage("");
+                      }}
+                      className={`min-h-12 rounded-xl border px-3 py-3 text-sm font-bold transition ${
+                        verificationMethod === "dob"
+                          ? "border-blue-950 bg-blue-950 text-white shadow-md"
+                          : "border-slate-300 bg-white text-slate-700 hover:border-blue-700 hover:bg-blue-50"
+                      }`}
+                    >
+                      Date of Birth
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVerificationMethod("examDate");
+                        setVerificationDate("");
+                        setMessage("");
+                      }}
+                      className={`min-h-12 rounded-xl border px-3 py-3 text-sm font-bold transition ${
+                        verificationMethod === "examDate"
+                          ? "border-blue-950 bg-blue-950 text-white shadow-md"
+                          : "border-slate-300 bg-white text-slate-700 hover:border-blue-700 hover:bg-blue-50"
+                      }`}
+                    >
+                      Date of Examination
+                    </button>
+                  </div>
+                </div>
+
                 <label className="block text-sm font-semibold text-slate-700">
-                  Date of Birth / Date of Exam
+                  {verificationMethod === "dob"
+                    ? "Registered Date of Birth"
+                    : "Date of Examination"}
                   <input
                     required
                     type="date"
-                    autoComplete="bday"
+                    autoComplete={
+                      verificationMethod === "dob" ? "bday" : "off"
+                    }
                     max={new Date().toLocaleDateString("en-CA")}
-                    value={dateOfBirth}
+                    value={verificationDate}
                     onChange={(event) => {
-                      setDateOfBirth(event.target.value);
+                      setVerificationDate(event.target.value);
                       setMessage("");
                     }}
                     className={input}
                   />
                 </label>
 
+                <p className="text-xs leading-5 text-slate-500">
+                  {verificationMethod === "dob"
+                    ? "Select the date of birth you provided during registration."
+                    : "Select the actual date on which you appeared for the TSTS examination."}
+                </p>
+
                 {message && (
-                  <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"
+                  >
                     {message}
                   </p>
                 )}
@@ -207,7 +279,9 @@ export default function TSTSResultPage() {
                   disabled={loading}
                   className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-950 px-5 py-4 font-bold text-white shadow-md transition hover:bg-blue-800 disabled:opacity-60"
                 >
-                  {loading ? "Verifying your details..." : "Verify & View My Result →"}
+                  {loading
+                    ? "Verifying your details..."
+                    : "Verify & View My Result →"}
                 </button>
               </form>
 
@@ -271,9 +345,18 @@ export default function TSTSResultPage() {
                 </h4>
                 <div className="mt-4 grid gap-5 sm:grid-cols-2">
                   <Detail label="Candidate Name" value={result.studentName} />
-                  <Detail label="Roll Number" value={result.rollNumber || "Not assigned"} />
-                  <Detail label="Registration Number" value={result.registrationNo} />
-                  <Detail label="Class" value={`Standard ${result.currentClass}`} />
+                  <Detail
+                    label="Roll Number"
+                    value={result.rollNumber || "Not assigned"}
+                  />
+                  <Detail
+                    label="Registration Number"
+                    value={result.registrationNo}
+                  />
+                  <Detail
+                    label="Class"
+                    value={`Standard ${result.currentClass}`}
+                  />
                   <div className="sm:col-span-2">
                     <Detail label="School" value={result.schoolName} />
                   </div>
@@ -388,7 +471,9 @@ export default function TSTSResultPage() {
                     “You don't need to have your whole future figured out today.
                     Start with one conversation.”
                   </p>
-                  <p className="mt-2 text-xs text-blue-200">A message from TEJ Institute</p>
+                  <p className="mt-2 text-xs text-blue-200">
+                    A message from TEJ Institute
+                  </p>
                 </div>
                 <a
                   href="#tej-mentorship"

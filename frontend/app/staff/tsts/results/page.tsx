@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -12,8 +11,6 @@ const subjects = [
   { key: "mentalAbility", label: "Mental Ability" },
 ] as const;
 
-type SubjectKey = (typeof subjects)[number]["key"];
-
 type Row = {
   id: string;
   studentName: string;
@@ -24,6 +21,7 @@ type Row = {
   resultStatus: string | null;
   resultPublished: boolean;
   overallGrade: string | null;
+  createdAt?: string;
   [key: string]: any;
 };
 
@@ -38,21 +36,22 @@ type FormData = {
 const input =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100";
 
+const selectClass =
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100";
+
 function makeForm(row: Row): FormData {
   const subjectMarks: Record<string, string> = {};
   const subjectMaxMarks: Record<string, string> = {};
   const subjectGrades: Record<string, string> = {};
 
   for (const { key } of subjects) {
-    const prefix = key === "mentalAbility" ? "mentalAbility" : key;
+    subjectMarks[`${key}Marks`] =
+      row[`${key}Marks`] == null ? "" : String(row[`${key}Marks`]);
 
-    subjectMarks[`${prefix}Marks`] =
-      row[`${prefix}Marks`] == null ? "" : String(row[`${prefix}Marks`]);
+    subjectMaxMarks[`${key}MaxMarks`] =
+      row[`${key}MaxMarks`] == null ? "" : String(row[`${key}MaxMarks`]);
 
-    subjectMaxMarks[`${prefix}MaxMarks`] =
-      row[`${prefix}MaxMarks`] == null ? "" : String(row[`${prefix}MaxMarks`]);
-
-    subjectGrades[`${prefix}Grade`] = row[`${prefix}Grade`] ?? "";
+    subjectGrades[`${key}Grade`] = row[`${key}Grade`] ?? "";
   }
 
   return {
@@ -64,39 +63,79 @@ function makeForm(row: Row): FormData {
   };
 }
 
+function formatDate(value?: string) {
+  if (!value) return "Date unavailable";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
+
+  return date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export default function TSTSResultsAdminPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [forms, setForms] = useState<Record<string, FormData>>({});
+
   const [q, setQ] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [sort, setSort] = useState("date");
+
   const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
+  const [publishingAll, setPublishingAll] = useState(false);
   const [notice, setNotice] = useState("");
+
+  const pageSize = 50;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   const load = useCallback(async () => {
     setLoading(true);
 
     try {
+      const params = new URLSearchParams({
+        q,
+        page: String(page),
+        fromDate,
+        toDate,
+        sort,
+      });
+
       const response = await fetch(
-        `/api/staff/tsts/results?q=${encodeURIComponent(q)}&page=${page}`,
+        `/api/staff/tsts/results?${params.toString()}`,
         { cache: "no-store" }
       );
+
       const data = await response.json();
 
       if (!response.ok || !data.success) {
         throw new Error(data.message || "Unable to load candidates.");
       }
 
-      setRows(data.registrations);
+      setRows(data.registrations || []);
+      setTotal(data.total || 0);
+
       setForms((previous) => {
         const next = { ...previous };
 
         for (const row of data.registrations as Row[]) {
-          next[row.id] = makeForm(row);
+          // Preserve any unsaved edits already made on the current page.
+          if (!next[row.id]) {
+            next[row.id] = makeForm(row);
+          }
         }
 
         return next;
       });
+
       setNotice("");
     } catch (error) {
       setNotice(
@@ -105,7 +144,7 @@ export default function TSTSResultsAdminPage() {
     } finally {
       setLoading(false);
     }
-  }, [q, page]);
+  }, [q, page, fromDate, toDate, sort]);
 
   useEffect(() => {
     void load();
@@ -161,6 +200,8 @@ export default function TSTSResultsAdminPage() {
       }
 
       setNotice(data.message || "Result saved.");
+
+      // Refresh the records while preserving the current filters.
       await load();
     } catch (error) {
       setNotice(
@@ -171,28 +212,107 @@ export default function TSTSResultsAdminPage() {
     }
   }
 
+  async function publishAll() {
+    const candidateCount = total;
+
+    if (candidateCount === 0) {
+      setNotice("There are no candidates matching the current filters.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `You are about to publish results for all ${candidateCount} matching candidates.\n\n` +
+        "Only saved result details will be published. If even one candidate has incomplete marks, maximum marks, subject grades, overall grade or result status, the entire operation will be stopped.\n\n" +
+        "Continue?"
+    );
+
+    if (!confirmed) return;
+
+    setPublishingAll(true);
+    setNotice("");
+
+    try {
+      const response = await fetch("/api/staff/tsts/results", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "publish-all",
+          q,
+          fromDate,
+          toDate,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        const incompleteNames = Array.isArray(data.incompleteCandidates)
+          ? data.incompleteCandidates
+              .map((candidate: { studentName?: string; registrationNo?: string }) =>
+                `${candidate.studentName || "Unknown"} (${candidate.registrationNo || "No registration number"})`
+              )
+              .join("\n")
+          : "";
+
+        throw new Error(
+          `${data.message || "Unable to publish all results."}` +
+            (incompleteNames ? `\n\nIncomplete candidates:\n${incompleteNames}` : "")
+        );
+      }
+
+      setNotice(
+        data.message ||
+          `Successfully published ${data.publishedCount || 0} results.`
+      );
+
+      await load();
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Unable to publish all results."
+      );
+    } finally {
+      setPublishingAll(false);
+    }
+  }
+
   function totalFor(row: Row) {
     const form = forms[row.id];
+
     if (!form) return { obtained: 0, maximum: 0 };
 
     let obtained = 0;
     let maximum = 0;
 
     for (const { key } of subjects) {
-      const prefix = key;
-      const marks = Number(form.subjectMarks[`${prefix}Marks`]);
-      const max = Number(form.subjectMaxMarks[`${prefix}MaxMarks`]);
+      const marks = Number(form.subjectMarks[`${key}Marks`]);
+      const max = Number(form.subjectMaxMarks[`${key}MaxMarks`]);
 
-      if (form.subjectMarks[`${prefix}Marks`] !== "" && Number.isFinite(marks)) {
+      if (
+        form.subjectMarks[`${key}Marks`] !== "" &&
+        Number.isFinite(marks)
+      ) {
         obtained += marks;
       }
 
-      if (form.subjectMaxMarks[`${prefix}MaxMarks`] !== "" && Number.isFinite(max)) {
+      if (
+        form.subjectMaxMarks[`${key}MaxMarks`] !== "" &&
+        Number.isFinite(max)
+      ) {
         maximum += max;
       }
     }
 
     return { obtained, maximum };
+  }
+
+  function clearFilters() {
+    setQ("");
+    setFromDate("");
+    setToDate("");
+    setSort("date");
+    setPage(1);
   }
 
   return (
@@ -205,11 +325,16 @@ export default function TSTSResultsAdminPage() {
               alt="TEJ Institute"
               className="h-14 w-14 rounded-xl bg-white object-contain p-1"
             />
+
             <div>
               <p className="text-sm uppercase tracking-widest text-blue-200">
                 TEJ Institute
               </p>
-              <h1 className="text-2xl font-bold">TSTS Result Management</h1>
+
+              <h1 className="text-2xl font-bold">
+                TSTS Result Management
+              </h1>
+
               <p className="mt-1 text-sm text-blue-100">
                 Enter subject marks, assign grades and publish results.
               </p>
@@ -217,31 +342,113 @@ export default function TSTSResultsAdminPage() {
           </div>
         </header>
 
+        {/* Filters and bulk publishing */}
         <section className="mt-6 rounded-2xl border bg-white p-5">
-          <label className="block text-sm font-semibold">
-            Search candidates
-            <input
-              className={`${input} mt-1`}
-              value={q}
-              onChange={(event) => {
-                setPage(1);
-                setQ(event.target.value);
-              }}
-              placeholder="Name, roll number, registration number or email"
-            />
-          </label>
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-lg font-bold text-blue-950">
+                Candidate filters
+              </h2>
 
-          <button
-            onClick={() => void load()}
-            className="mt-3 rounded-lg border px-4 py-2 text-sm font-semibold"
-          >
-            Refresh
-          </button>
+              <p className="mt-1 text-sm text-slate-500">
+                {total} matching candidate{total === 1 ? "" : "s"} found.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void publishAll()}
+              disabled={publishingAll || loading || total === 0}
+              className="rounded-lg bg-green-700 px-5 py-3 text-sm font-bold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {publishingAll ? "Publishing all results..." : "Publish All Results"}
+            </button>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="block text-sm font-semibold">
+              Search candidates
+              <input
+                className={`${input} mt-1`}
+                value={q}
+                onChange={(event) => {
+                  setPage(1);
+                  setQ(event.target.value);
+                }}
+                placeholder="Name, roll number, registration number or email"
+              />
+            </label>
+
+            <label className="block text-sm font-semibold">
+              From date
+              <input
+                type="date"
+                className={`${input} mt-1`}
+                value={fromDate}
+                max={toDate || undefined}
+                onChange={(event) => {
+                  setPage(1);
+                  setFromDate(event.target.value);
+                }}
+              />
+            </label>
+
+            <label className="block text-sm font-semibold">
+              To date
+              <input
+                type="date"
+                className={`${input} mt-1`}
+                value={toDate}
+                min={fromDate || undefined}
+                onChange={(event) => {
+                  setPage(1);
+                  setToDate(event.target.value);
+                }}
+              />
+            </label>
+
+            <label className="block text-sm font-semibold">
+              Sort candidates
+              <select
+                className={`${selectClass} mt-1`}
+                value={sort}
+                onChange={(event) => {
+                  setPage(1);
+                  setSort(event.target.value);
+                }}
+              >
+                <option value="date">By Date</option>
+                <option value="name">By Name (A–Z)</option>
+                <option value="oldest">Oldest First</option>
+                <option value="newest">Newest First</option>
+              </select>
+            </label>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => void load()}
+              disabled={loading}
+              className="rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50"
+            >
+              {loading ? "Refreshing..." : "Refresh"}
+            </button>
+
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Clear filters
+            </button>
+          </div>
+
 
           {notice && (
             <pre
               role="status"
-              className="mt-4 whitespace-pre-wrap rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950"
+              className="mt-4 whitespace-pre-wrap break-words rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950"
             >
               {notice}
             </pre>
@@ -249,7 +456,9 @@ export default function TSTSResultsAdminPage() {
         </section>
 
         {loading ? (
-          <p className="p-8 text-center text-slate-500">Loading candidates...</p>
+          <p className="p-8 text-center text-slate-500">
+            Loading candidates...
+          </p>
         ) : (
           <div className="mt-6 space-y-6">
             {rows.map((row) => {
@@ -268,11 +477,19 @@ export default function TSTSResultsAdminPage() {
                       <h2 className="text-lg font-bold text-blue-950">
                         {row.studentName}
                       </h2>
+
                       <p className="mt-1 text-sm text-slate-600">
                         Roll: {row.rollNumber || "Not assigned"} · Reg:{" "}
                         {row.registrationNo}
                       </p>
-                      <p className="text-xs text-slate-500">{row.studentEmail}</p>
+
+                      <p className="text-xs text-slate-500">
+                        {row.studentEmail}
+                      </p>
+
+                      <p className="mt-1 text-xs text-slate-500">
+                        Registration date: {formatDate(row.createdAt)}
+                      </p>
                     </div>
 
                     <span
@@ -296,10 +513,12 @@ export default function TSTSResultsAdminPage() {
                           <th className="p-3">Grade</th>
                         </tr>
                       </thead>
+
                       <tbody className="divide-y">
                         {subjects.map(({ key, label }) => (
                           <tr key={key}>
                             <td className="p-3 font-semibold">{label}</td>
+
                             <td className="p-3">
                               <input
                                 className={input}
@@ -318,6 +537,7 @@ export default function TSTSResultsAdminPage() {
                                 placeholder="Obtained"
                               />
                             </td>
+
                             <td className="p-3">
                               <input
                                 className={input}
@@ -336,6 +556,7 @@ export default function TSTSResultsAdminPage() {
                                 placeholder="Maximum"
                               />
                             </td>
+
                             <td className="p-3">
                               <input
                                 className={input}
@@ -363,6 +584,7 @@ export default function TSTSResultsAdminPage() {
                       <p className="text-xs font-semibold uppercase text-slate-500">
                         Total obtained
                       </p>
+
                       <p className="mt-2 text-2xl font-extrabold text-blue-950">
                         {totals.obtained}
                       </p>
@@ -372,6 +594,7 @@ export default function TSTSResultsAdminPage() {
                       <p className="text-xs font-semibold uppercase text-slate-500">
                         Maximum total
                       </p>
+
                       <p className="mt-2 text-2xl font-extrabold text-blue-950">
                         {totals.maximum}
                       </p>
@@ -408,7 +631,7 @@ export default function TSTSResultsAdminPage() {
 
                   <div className="flex flex-wrap gap-3 border-t p-5">
                     <button
-                      disabled={!!busy}
+                      disabled={!!busy || publishingAll}
                       onClick={() => void save(row, false)}
                       className="rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-50"
                     >
@@ -416,7 +639,7 @@ export default function TSTSResultsAdminPage() {
                     </button>
 
                     <button
-                      disabled={!!busy}
+                      disabled={!!busy || publishingAll}
                       onClick={() => void save(row, true)}
                       className="rounded-lg bg-blue-950 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
                     >
@@ -425,7 +648,7 @@ export default function TSTSResultsAdminPage() {
 
                     {row.resultPublished && (
                       <button
-                        disabled={!!busy}
+                        disabled={!!busy || publishingAll}
                         onClick={() => void save(row, false)}
                         className="rounded-lg border border-amber-300 px-4 py-2 text-sm font-semibold text-amber-800 disabled:opacity-50"
                       >
@@ -443,21 +666,23 @@ export default function TSTSResultsAdminPage() {
               </div>
             )}
 
-            <div className="flex justify-between">
+            <div className="flex items-center justify-between rounded-xl border bg-white p-4">
               <button
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-lg border bg-white px-4 py-2 disabled:opacity-40"
+                className="rounded-lg border px-4 py-2 disabled:opacity-40"
               >
                 Previous
               </button>
+
               <span className="self-center text-sm text-slate-500">
-                Page {page}
+                Page {page} of {totalPages}
               </span>
+
               <button
-                disabled={rows.length < 50}
+                disabled={page >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="rounded-lg border bg-white px-4 py-2 disabled:opacity-40"
+                className="rounded-lg border px-4 py-2 disabled:opacity-40"
               >
                 Next
               </button>

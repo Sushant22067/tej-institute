@@ -53,6 +53,7 @@ export default function Faculty() {
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">
                   Leadership & Academic Excellence
                 </p>
+
                 <p className="mt-1 text-lg font-bold text-slate-950">
                   12+ Years of Experience
                 </p>
@@ -134,17 +135,16 @@ export default function Faculty() {
             </p>
           </div>
 
-          {/* Replace faculty-group.jpeg with your actual group photo filename */}
+          {/* Faculty Group Photograph - Automatic Image Sizing */}
           <div className="relative overflow-hidden rounded-2xl bg-slate-100 shadow-xl sm:rounded-3xl">
-            <div className="relative aspect-[4/3] sm:aspect-[16/9] lg:aspect-[21/9]">
-              <Image
-                src="/Faculty/faculty-group.jpeg"
-                alt="The teaching faculty team of TEJ Institute"
-                fill
-                className="object-cover object-center"
-                sizes="(max-width: 1280px) 100vw, 1280px"
-              />
-            </div>
+            <Image
+              src="/Faculty/faculty-group.png"
+              alt="The teaching faculty team of TEJ Institute"
+              width={1600}
+              height={1200}
+              className="block h-auto w-full object-contain"
+              sizes="(max-width: 1280px) 100vw, 1280px"
+            />
           </div>
 
           {/* Collective Faculty Expertise */}
@@ -174,6 +174,7 @@ export default function Faculty() {
                 <h4 className="text-lg font-bold text-slate-950">
                   {department.subject}
                 </h4>
+
                 <p className="mt-2 text-sm leading-6 text-slate-600">
                   {department.description}
                 </p>

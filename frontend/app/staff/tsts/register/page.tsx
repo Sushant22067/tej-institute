@@ -9,6 +9,7 @@ type Registration = {
   rollNumber: string | null;
   studentName: string;
   dateOfBirth: string;
+  examDate: string | null;
   gender: string;
   currentClass: string;
   schoolName: string;
@@ -289,6 +290,7 @@ export default function TSTSAdminPage() {
           body: JSON.stringify({
             ...editing,
             dateOfBirth: editing.dateOfBirth.slice(0, 10),
+            examDate: editing.examDate ? editing.examDate.slice(0, 10) : null,
             previousPercentage: editing.previousPercentage,
           }),
         },
@@ -502,6 +504,7 @@ export default function TSTSAdminPage() {
                   <th className="p-4">Class / School</th>
                   <th className="p-4">Email status</th>
                   <th className="p-4">Registered on</th>
+                  <th className="p-4">Exam date</th>
                   <th className="p-4">Actions</th>
                 </tr>
               </thead>
@@ -509,13 +512,13 @@ export default function TSTSAdminPage() {
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="p-10 text-center text-slate-500">
+                    <td colSpan={7} className="p-10 text-center text-slate-500">
                       Loading registrations...
                     </td>
                   </tr>
                 ) : rows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-10 text-center text-slate-500">
+                    <td colSpan={7} className="p-10 text-center text-slate-500">
                       No registrations found. Try changing the filters.
                     </td>
                   </tr>
@@ -556,6 +559,10 @@ export default function TSTSAdminPage() {
                         {formatDate(row.createdAt)}
                       </td>
 
+                      <td className="whitespace-nowrap p-4 text-slate-600">
+                        {row.examDate ? formatDate(row.examDate) : "Not set"}
+                      </td>
+
                       <td className="p-4">
                         <div className="flex flex-wrap gap-2">
                           <button
@@ -564,6 +571,7 @@ export default function TSTSAdminPage() {
                               setEditing({
                                 ...row,
                                 dateOfBirth: row.dateOfBirth.slice(0, 10),
+                                examDate: row.examDate?.slice(0, 10) ?? "",
                               })
                             }
                             className="rounded-lg border border-slate-300 px-3 py-2 font-medium hover:bg-slate-100"
@@ -664,6 +672,7 @@ export default function TSTSAdminPage() {
                 {([
                   ["studentName", "Student name"],
                   ["dateOfBirth", "Date of birth"],
+                  ["examDate", "Date of examination"],
                   ["studentEmail", "Student email"],
                   ["studentPhone", "Student contact number"],
                   ["parentName", "Parent / guardian"],
@@ -679,7 +688,7 @@ export default function TSTSAdminPage() {
                     <input
                       className={`${inputClass} mt-1`}
                       type={
-                        key === "dateOfBirth"
+                        key === "dateOfBirth" || key === "examDate"
                           ? "date"
                           : key === "previousPercentage"
                             ? "number"

@@ -564,6 +564,7 @@ model TSTSRegistration {
 
   studentName        String
   dateOfBirth        DateTime
+  examDate           DateTime?
   gender             String
   currentClass       String
   schoolName         String

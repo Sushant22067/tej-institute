@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import MainWebsiteContact from "@/components/MainWebsiteContact";
 
@@ -14,6 +15,12 @@ export const metadata: Metadata = {
     "Virar",
     "Vasai",
   ],
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({
