@@ -11,6 +11,42 @@ const subjects = [
   { key: "mentalAbility", label: "Mental Ability" },
 ] as const;
 
+
+const exportGroups = [
+  { title: "Registration & Identity", fields: [
+    ["registrationNo", "Registration Number"], ["rollNumber", "Roll Number"],
+    ["studentName", "Student Name"], ["dateOfBirth", "Date of Birth"],
+    ["examDate", "Date of Examination"], ["gender", "Gender"],
+    ["currentClass", "Standard / Class"], ["status", "Registration Status"],
+    ["createdAt", "Registration Date"], ["updatedAt", "Last Updated"],
+  ] },
+  { title: "School Details", fields: [
+    ["schoolName", "School Name"], ["schoolBoard", "School Board"],
+    ["previousPercentage", "Previous Exam Percentage"],
+  ] },
+  { title: "Contact Details", fields: [
+    ["studentEmail", "Student Email"], ["studentPhone", "Student Phone"],
+    ["parentName", "Parent / Guardian Name"], ["parentPhone", "Parent / Guardian Phone"],
+    ["address", "Address"], ["city", "City"],
+  ] },
+  { title: "Overall Result", fields: [
+    ["resultMarks", "Total Marks Obtained"], ["overallGrade", "Overall Grade"],
+    ["resultStatus", "Result Status"], ["resultPublished", "Result Published"],
+  ] },
+  { title: "Subject-wise Results", fields: [
+    ["physicsMarks", "Physics Marks"], ["physicsMaxMarks", "Physics Maximum Marks"], ["physicsGrade", "Physics Grade"],
+    ["chemistryMarks", "Chemistry Marks"], ["chemistryMaxMarks", "Chemistry Maximum Marks"], ["chemistryGrade", "Chemistry Grade"],
+    ["biologyMarks", "Biology Marks"], ["biologyMaxMarks", "Biology Maximum Marks"], ["biologyGrade", "Biology Grade"],
+    ["mathematicsMarks", "Mathematics Marks"], ["mathematicsMaxMarks", "Mathematics Maximum Marks"], ["mathematicsGrade", "Mathematics Grade"],
+    ["englishMarks", "English Marks"], ["englishMaxMarks", "English Maximum Marks"], ["englishGrade", "English Grade"],
+    ["mentalAbilityMarks", "Mental Ability Marks"], ["mentalAbilityMaxMarks", "Mental Ability Maximum Marks"], ["mentalAbilityGrade", "Mental Ability Grade"],
+  ] },
+  { title: "Administration", fields: [
+    ["guardianConsent", "Guardian Consent"], ["emailSent", "Admit Card Email Sent"],
+    ["emailSentAt", "Admit Card Email Sent At"], ["id", "Database Record ID"],
+  ] },
+] as const;
+
 type Row = {
   id: string;
   studentName: string;
@@ -93,6 +129,12 @@ export default function TSTSResultsAdminPage() {
   const [busy, setBusy] = useState("");
   const [publishingAll, setPublishingAll] = useState(false);
   const [notice, setNotice] = useState("");
+  const [showExport, setShowExport] = useState(false);
+  const [exportFields, setExportFields] = useState<string[]>([
+    "registrationNo", "rollNumber", "studentName", "currentClass",
+    "resultMarks", "overallGrade", "resultStatus",
+  ]);
+  const [exporting, setExporting] = useState(false);
 
   const pageSize = 50;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -277,6 +319,59 @@ export default function TSTSResultsAdminPage() {
     }
   }
 
+  function toggleExportField(field: string) {
+    setExportFields((current) =>
+      current.includes(field)
+        ? current.filter((item) => item !== field)
+        : [...current, field]
+    );
+  }
+
+  async function downloadExcel() {
+    if (exportFields.length === 0) {
+      setNotice("Select at least one field to download.");
+      return;
+    }
+
+    setExporting(true);
+    setNotice("");
+
+    try {
+      const params = new URLSearchParams({
+        export: "csv",
+        fields: exportFields.join(","),
+        q,
+        fromDate,
+        toDate,
+        sort,
+      });
+      const response = await fetch(`/api/staff/tsts/results?${params.toString()}`, {
+        cache: "no-store",
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message || "Unable to download Excel file.");
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `TSTS_Results_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setShowExport(false);
+      setNotice("Excel-compatible file downloaded successfully.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Download failed.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   function totalFor(row: Row) {
     const form = forms[row.id];
 
@@ -355,14 +450,24 @@ export default function TSTSResultsAdminPage() {
               </p>
             </div>
 
-            <button
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setShowExport(true)}
+                disabled={total === 0}
+                className="rounded-lg bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Download Excel
+              </button>
+              <button
               type="button"
               onClick={() => void publishAll()}
               disabled={publishingAll || loading || total === 0}
               className="rounded-lg bg-green-700 px-5 py-3 text-sm font-bold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {publishingAll ? "Publishing all results..." : "Publish All Results"}
-            </button>
+              </button>
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -454,6 +559,47 @@ export default function TSTSResultsAdminPage() {
             </pre>
           )}
         </section>
+
+        {showExport && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-6">
+            <section className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+              <div className="flex items-start justify-between border-b p-5 sm:p-6">
+                <div>
+                  <h2 className="text-xl font-bold text-blue-950">Customize Excel Download</h2>
+                  <p className="mt-1 text-sm text-slate-500">Choose exactly which registration and result fields should appear in the file.</p>
+                  <p className="mt-1 text-xs font-semibold text-blue-700">Current filters apply · {total} matching candidates</p>
+                </div>
+                <button type="button" onClick={() => setShowExport(false)} className="rounded-lg border px-3 py-2 text-sm">Close</button>
+              </div>
+              <div className="flex flex-wrap gap-2 border-b bg-slate-50 p-4">
+                <button type="button" onClick={() => setExportFields(exportGroups.flatMap(g => g.fields.map(f => f[0])))} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold">Select all fields</button>
+                <button type="button" onClick={() => setExportFields([])} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold">Clear selection</button>
+                <span className="self-center text-sm text-slate-500">{exportFields.length} fields selected</span>
+              </div>
+              <div className="overflow-y-auto p-5 sm:p-6">
+                <div className="grid gap-6 sm:grid-cols-2">
+                  {exportGroups.map((group) => (
+                    <div key={group.title} className="rounded-xl border p-4">
+                      <h3 className="mb-3 font-bold text-blue-950">{group.title}</h3>
+                      <div className="space-y-2">
+                        {group.fields.map(([field, label]) => (
+                          <label key={field} className="flex cursor-pointer items-start gap-2 text-sm text-slate-700">
+                            <input type="checkbox" checked={exportFields.includes(field)} onChange={() => toggleExportField(field)} className="mt-0.5 h-4 w-4 accent-blue-800" />
+                            <span>{label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-col-reverse gap-2 border-t bg-slate-50 p-4 sm:flex-row sm:justify-end sm:p-5">
+                <button type="button" onClick={() => setShowExport(false)} className="rounded-lg border bg-white px-5 py-3 text-sm font-semibold">Cancel</button>
+                <button type="button" onClick={() => void downloadExcel()} disabled={exporting || exportFields.length === 0} className="rounded-lg bg-blue-950 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50">{exporting ? "Preparing download..." : `Download ${exportFields.length} selected fields`}</button>
+              </div>
+            </section>
+          </div>
+        )}
 
         {loading ? (
           <p className="p-8 text-center text-slate-500">

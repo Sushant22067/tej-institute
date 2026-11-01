@@ -29,6 +29,7 @@ const selectFields = {
   registrationNo: true,
   studentEmail: true,
   dateOfBirth: true,
+  examDate: true,
   currentClass: true,
   schoolName: true,
   createdAt: true,
@@ -153,6 +154,56 @@ function getOrderBy(sort: string) {
   }
 }
 
+const exportFieldLabels: Record<string, string> = {
+  id: "Database Record ID",
+  registrationNo: "Registration Number",
+  studentName: "Student Name",
+  dateOfBirth: "Date of Birth",
+  examDate: "Date of Examination",
+  gender: "Gender",
+  currentClass: "Standard / Class",
+  schoolName: "School Name",
+  schoolBoard: "School Board",
+  previousPercentage: "Previous Exam Percentage",
+  studentEmail: "Student Email",
+  studentPhone: "Student Phone",
+  parentName: "Parent / Guardian Name",
+  parentPhone: "Parent / Guardian Phone",
+  address: "Address",
+  city: "City",
+  rollNumber: "Roll Number",
+  resultMarks: "Total Marks Obtained",
+  resultStatus: "Result Status",
+  resultPublished: "Result Published",
+  guardianConsent: "Guardian Consent",
+  emailSent: "Admit Card Email Sent",
+  emailSentAt: "Admit Card Email Sent At",
+  status: "Registration Status",
+  physicsMarks: "Physics Marks", physicsMaxMarks: "Physics Maximum Marks", physicsGrade: "Physics Grade",
+  chemistryMarks: "Chemistry Marks", chemistryMaxMarks: "Chemistry Maximum Marks", chemistryGrade: "Chemistry Grade",
+  biologyMarks: "Biology Marks", biologyMaxMarks: "Biology Maximum Marks", biologyGrade: "Biology Grade",
+  mathematicsMarks: "Mathematics Marks", mathematicsMaxMarks: "Mathematics Maximum Marks", mathematicsGrade: "Mathematics Grade",
+  englishMarks: "English Marks", englishMaxMarks: "English Maximum Marks", englishGrade: "English Grade",
+  mentalAbilityMarks: "Mental Ability Marks", mentalAbilityMaxMarks: "Mental Ability Maximum Marks", mentalAbilityGrade: "Mental Ability Grade",
+  overallGrade: "Overall Grade",
+  createdAt: "Registration Date",
+  updatedAt: "Last Updated",
+};
+
+function csvCell(value: unknown) {
+  let text = value == null ? "" : value instanceof Date ? value.toISOString() : String(value);
+  // Prevent spreadsheet formula injection from user-entered text without
+  // altering legitimate negative numeric values.
+  if (typeof value === "string" && /^[\s]*[=+@\-]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function toCsv(rows: any[], fields: string[]) {
+  const header = fields.map((field) => csvCell(exportFieldLabels[field])).join(",");
+  const lines = rows.map((row) => fields.map((field) => csvCell(row[field])).join(","));
+  return "\uFEFF" + [header, ...lines].join("\r\n");
+}
+
 /* ============================================================
    GET: LOAD RESULTS WITH SEARCH, DATE FILTER AND SORTING
    ============================================================ */
@@ -187,6 +238,39 @@ export async function GET(request: NextRequest) {
       fromDate,
       toDate,
     });
+
+    if (params.get("export") === "csv") {
+      const requestedFields = (params.get("fields") || "")
+        .split(",")
+        .map((field) => field.trim())
+        .filter(Boolean);
+      const fields = [...new Set(requestedFields)].filter(
+        (field) => Object.prototype.hasOwnProperty.call(exportFieldLabels, field)
+      );
+
+      if (fields.length === 0 || fields.length !== new Set(requestedFields).size) {
+        return NextResponse.json(
+          { success: false, message: "Select valid export fields." },
+          { status: 400 }
+        );
+      }
+
+      const registrations = await prisma.tSTSRegistration.findMany({
+        where,
+        orderBy: getOrderBy(sort),
+      });
+      const csv = toCsv(registrations, fields);
+      const filename = `TSTS_Results_${new Date().toISOString().slice(0, 10)}.csv`;
+
+      return new NextResponse(csv, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+          "Cache-Control": "no-store, max-age=0",
+        },
+      });
+    }
 
     const [registrations, total] = await Promise.all([
       prisma.tSTSRegistration.findMany({
