@@ -12,6 +12,8 @@ type Registration = {
   examDate: string | null;
   gender: string;
   currentClass: string;
+  interestedStream: string | null;
+  interestedStreamOther: string | null;
   schoolName: string;
   schoolBoard: string | null;
   previousPercentage: number | null;
@@ -268,6 +270,41 @@ export default function TSTSAdminPage() {
         error instanceof Error
           ? error.message
           : "Unable to resend the admit card.",
+      );
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  async function openEdit(row: Registration) {
+    setBusyId(row.id);
+    setNotice("");
+
+    try {
+      const response = await fetch(
+        `/api/staff/tsts/${encodeURIComponent(row.id)}`,
+        { cache: "no-store" },
+      );
+      const data = await response.json();
+
+      if (!response.ok || !data.success || !data.registration) {
+        throw new Error(data.message || "Unable to load registration details.");
+      }
+
+      const registration = data.registration;
+
+      setEditing({
+        ...registration,
+        dateOfBirth: String(registration.dateOfBirth).slice(0, 10),
+        examDate: registration.examDate
+          ? String(registration.examDate).slice(0, 10)
+          : "",
+        interestedStream: registration.interestedStream ?? "",
+        interestedStreamOther: registration.interestedStreamOther ?? "",
+      });
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Unable to load registration.",
       );
     } finally {
       setBusyId("");
@@ -567,13 +604,7 @@ export default function TSTSAdminPage() {
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
-                            onClick={() =>
-                              setEditing({
-                                ...row,
-                                dateOfBirth: row.dateOfBirth.slice(0, 10),
-                                examDate: row.examDate?.slice(0, 10) ?? "",
-                              })
-                            }
+                            onClick={() => void openEdit(row)}
                             className="rounded-lg border border-slate-300 px-3 py-2 font-medium hover:bg-slate-100"
                           >
                             Edit
@@ -727,6 +758,50 @@ export default function TSTSAdminPage() {
                     ))}
                   </select>
                 </label>
+
+                <label className="text-sm font-medium text-slate-700">
+                  Interested stream
+                  <select
+                    className={`${inputClass} mt-1`}
+                    value={editing.interestedStream ?? ""}
+                    onChange={(event) =>
+                      setEditing({
+                        ...editing,
+                        interestedStream: event.target.value,
+                        interestedStreamOther:
+                          event.target.value === "Other"
+                            ? editing.interestedStreamOther ?? ""
+                            : "",
+                      })
+                    }
+                  >
+                    <option value="">Not selected</option>
+                    <option value="Science (PCM)">Science (PCM)</option>
+                    <option value="Science (PCB)">Science (PCB)</option>
+                    <option value="Commerce">Commerce</option>
+                    <option value="Arts">Arts</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </label>
+
+                {editing.interestedStream === "Other" && (
+                  <label className="text-sm font-medium text-slate-700">
+                    Specify other stream
+                    <input
+                      className={`${inputClass} mt-1`}
+                      type="text"
+                      maxLength={100}
+                      value={editing.interestedStreamOther ?? ""}
+                      onChange={(event) =>
+                        setEditing({
+                          ...editing,
+                          interestedStreamOther: event.target.value,
+                        })
+                      }
+                      placeholder="Enter interested stream"
+                    />
+                  </label>
+                )}
 
                 <label className="text-sm font-medium text-slate-700">
                   Gender

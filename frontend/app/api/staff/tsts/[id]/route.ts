@@ -107,6 +107,8 @@ export async function PATCH(
     "examDate",
     "gender",
     "currentClass",
+    "interestedStream",
+    "interestedStreamOther",
     "schoolName",
     "schoolBoard",
     "previousPercentage",
@@ -221,6 +223,92 @@ export async function PATCH(
       },
       { status: 400 }
     );
+  }
+
+  // Interested stream validation
+  const allowedStreams = [
+    "Science (PCM)",
+    "Science (PCB)",
+    "Commerce",
+    "Arts",
+    "Other",
+  ];
+
+  if (data.interestedStream !== undefined) {
+    if (
+      data.interestedStream !== null &&
+      data.interestedStream !== "" &&
+      !allowedStreams.includes(String(data.interestedStream))
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Invalid interested stream.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (
+      data.interestedStream === null ||
+      data.interestedStream === ""
+    ) {
+      data.interestedStream = null;
+      data.interestedStreamOther = null;
+    }
+  }
+
+  if (data.interestedStreamOther !== undefined) {
+    if (typeof data.interestedStreamOther !== "string") {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Invalid other stream value.",
+        },
+        { status: 400 }
+      );
+    }
+
+    data.interestedStreamOther = data.interestedStreamOther.trim();
+
+    if (data.interestedStreamOther === "") {
+      data.interestedStreamOther = null;
+    }
+
+    if (
+      typeof data.interestedStreamOther === "string" &&
+      data.interestedStreamOther.length > 100
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Other stream must be 100 characters or fewer.",
+        },
+        { status: 400 }
+      );
+    }
+  }
+
+  if (data.interestedStream !== undefined) {
+    if (data.interestedStream === "Other") {
+      const otherStream =
+        typeof data.interestedStreamOther === "string"
+          ? data.interestedStreamOther
+          : existing.interestedStreamOther ?? "";
+
+      if (!otherStream.trim()) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Please specify the other interested stream.",
+          },
+          { status: 400 }
+        );
+      }
+      data.interestedStreamOther = otherStream.trim();
+    } else if (data.interestedStream !== null) {
+      data.interestedStreamOther = null;
+    }
   }
 
   // Previous percentage validation
