@@ -65,6 +65,8 @@ const selectFields = {
 };
 
 const PAGE_SIZE = 50;
+// Keep bulk publishing transactions small to avoid Prisma's default 5-second timeout.
+const PUBLISH_BATCH_SIZE = 20;
 
 /**
  * Creates the common candidate filter used by:
@@ -483,6 +485,9 @@ export async function POST(request: NextRequest) {
 
   if (auth.response) return auth.response;
 
+  // Tracks completed batches so an error response can report partial progress.
+  let publishedCount = 0;
+
   try {
     const body = await request.json();
 
@@ -650,23 +655,35 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Publish the validated batch in a database transaction.
-    await prisma.$transaction(
-      candidates.map((candidate) =>
-        prisma.tSTSRegistration.update({
-          where: { id: candidate.id },
-          data: {
-            resultPublished: true,
-            resultMarks: totals.get(candidate.id)!,
-          },
-        })
-      )
-    );
+    // Publish in small transactions instead of one large transaction.
+    // A single transaction containing every candidate can exceed Prisma's
+    // default 5-second transaction timeout when the batch is large.
+    for (
+      let start = 0;
+      start < candidates.length;
+      start += PUBLISH_BATCH_SIZE
+    ) {
+      const batch = candidates.slice(start, start + PUBLISH_BATCH_SIZE);
+
+      await prisma.$transaction(
+        batch.map((candidate) =>
+          prisma.tSTSRegistration.update({
+            where: { id: candidate.id },
+            data: {
+              resultPublished: true,
+              resultMarks: totals.get(candidate.id)!,
+            },
+          })
+        )
+      );
+
+      publishedCount += batch.length;
+    }
 
     return NextResponse.json({
       success: true,
-      publishedCount: candidates.length,
-      message: `Successfully published results for all ${candidates.length} matching candidates.`,
+      publishedCount,
+      message: `Successfully published results for all ${publishedCount} matching candidates.`,
     });
   } catch (error) {
     console.error("TSTS publish-all failed:", error);
@@ -674,10 +691,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
+        publishedCount,
         message:
-          error instanceof Error
-            ? error.message
-            : "Unable to publish all results.",
+          publishedCount > 0
+            ? `Publishing stopped because of a database error. ${publishedCount} results were already published. Please retry for the remaining candidates.`
+            : error instanceof Error
+              ? error.message
+              : "Unable to publish all results.",
       },
       { status: 500 }
     );
