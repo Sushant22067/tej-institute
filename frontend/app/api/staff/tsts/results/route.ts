@@ -65,8 +65,8 @@ const selectFields = {
 };
 
 const PAGE_SIZE = 50;
-// Keep bulk publishing transactions small to avoid Prisma's default 5-second timeout.
-const PUBLISH_BATCH_SIZE = 20;
+// Limit concurrent individual writes to keep database load controlled.
+const PUBLISH_CONCURRENCY = 10;
 
 /**
  * Creates the common candidate filter used by:
@@ -485,7 +485,6 @@ export async function POST(request: NextRequest) {
 
   if (auth.response) return auth.response;
 
-  // Tracks completed batches so an error response can report partial progress.
   let publishedCount = 0;
 
   try {
@@ -493,36 +492,25 @@ export async function POST(request: NextRequest) {
 
     if (body.action !== "publish-all") {
       return NextResponse.json(
-        {
-          success: false,
-          message: "Invalid action.",
-        },
+        { success: false, message: "Invalid action." },
         { status: 400 }
       );
     }
 
     const q = typeof body.q === "string" ? body.q.trim() : "";
-    const fromDate =
-      typeof body.fromDate === "string" ? body.fromDate : "";
+    const fromDate = typeof body.fromDate === "string" ? body.fromDate : "";
     const toDate = typeof body.toDate === "string" ? body.toDate : "";
 
     if (fromDate && toDate && fromDate > toDate) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "From Date cannot be later than To Date.",
-        },
+        { success: false, message: "From Date cannot be later than To Date." },
         { status: 400 }
       );
     }
 
-    const where = buildWhere({
-      q,
-      fromDate,
-      toDate,
-    });
+    const where = buildWhere({ q, fromDate, toDate });
 
-    // Fetch ALL matching candidates, not just the current page.
+    // Fetch all matching candidates, not only the current page.
     const candidates = await prisma.tSTSRegistration.findMany({
       where,
       select: {
@@ -531,27 +519,21 @@ export async function POST(request: NextRequest) {
         registrationNo: true,
         overallGrade: true,
         resultStatus: true,
-
         physicsMarks: true,
         physicsMaxMarks: true,
         physicsGrade: true,
-
         chemistryMarks: true,
         chemistryMaxMarks: true,
         chemistryGrade: true,
-
         biologyMarks: true,
         biologyMaxMarks: true,
         biologyGrade: true,
-
         mathematicsMarks: true,
         mathematicsMaxMarks: true,
         mathematicsGrade: true,
-
         englishMarks: true,
         englishMaxMarks: true,
         englishGrade: true,
-
         mentalAbilityMarks: true,
         mentalAbilityMaxMarks: true,
         mentalAbilityGrade: true,
@@ -560,10 +542,7 @@ export async function POST(request: NextRequest) {
 
     if (candidates.length === 0) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "No candidates match the current filters.",
-        },
+        { success: false, message: "No candidates match the current filters." },
         { status: 404 }
       );
     }
@@ -576,7 +555,7 @@ export async function POST(request: NextRequest) {
 
     const totals = new Map<string, number>();
 
-    // Validate every matching candidate before publishing anyone.
+    // Validate every candidate before updating anyone.
     for (const candidate of candidates) {
       const reasons: string[] = [];
       let totalMarks = 0;
@@ -640,7 +619,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // All-or-nothing: do not publish any result if one candidate is incomplete.
+    // All-or-nothing validation: no records are published if any candidate
+    // has incomplete marks, grades, overall grade, or result status.
     if (incompleteCandidates.length > 0) {
       return NextResponse.json(
         {
@@ -655,17 +635,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Publish in small transactions instead of one large transaction.
-    // A single transaction containing every candidate can exceed Prisma's
-    // default 5-second transaction timeout when the batch is large.
+    /*
+     * Do not use prisma.$transaction() for bulk publishing.
+     * Each student is updated independently, with at most 10 simultaneous
+     * database writes. This avoids the interactive/array transaction timeout.
+     */
+    const failedCandidates: {
+      studentName: string;
+      registrationNo: string;
+      id: string;
+      error: string;
+    }[] = [];
+
     for (
       let start = 0;
       start < candidates.length;
-      start += PUBLISH_BATCH_SIZE
+      start += PUBLISH_CONCURRENCY
     ) {
-      const batch = candidates.slice(start, start + PUBLISH_BATCH_SIZE);
+      const batch = candidates.slice(start, start + PUBLISH_CONCURRENCY);
 
-      await prisma.$transaction(
+      const results = await Promise.allSettled(
         batch.map((candidate) =>
           prisma.tSTSRegistration.update({
             where: { id: candidate.id },
@@ -673,16 +662,54 @@ export async function POST(request: NextRequest) {
               resultPublished: true,
               resultMarks: totals.get(candidate.id)!,
             },
+            select: { id: true },
           })
         )
       );
 
-      publishedCount += batch.length;
+      results.forEach((result, index) => {
+        const candidate = batch[index];
+
+        if (result.status === "fulfilled") {
+          publishedCount += 1;
+        } else {
+          const reason = result.reason;
+          failedCandidates.push({
+            id: candidate.id,
+            studentName: candidate.studentName,
+            registrationNo: candidate.registrationNo,
+            error:
+              reason instanceof Error
+                ? reason.message
+                : "Unknown database error.",
+          });
+        }
+      });
+    }
+
+    if (failedCandidates.length > 0) {
+      console.error("Some TSTS results could not be published:", failedCandidates);
+
+      return NextResponse.json(
+        {
+          success: false,
+          publishedCount,
+          failedCount: failedCandidates.length,
+          totalCandidates: candidates.length,
+          failedCandidates,
+          message:
+            `${publishedCount} of ${candidates.length} results were published. ` +
+            `${failedCandidates.length} could not be published. ` +
+            "Please review the failed candidates and retry.",
+        },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({
       success: true,
       publishedCount,
+      totalCandidates: candidates.length,
       message: `Successfully published results for all ${publishedCount} matching candidates.`,
     });
   } catch (error) {
