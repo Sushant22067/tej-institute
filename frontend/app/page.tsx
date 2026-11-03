@@ -15,7 +15,6 @@ import DigitalLearning from "@/components/DigitalLearning";
 import FAQ from "@/components/FAQ";
 import Footer from "@/components/Footer";
 import NewsEvents from "@/components/home/NewsEvents";
-
 import { getCurrentUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -68,6 +67,7 @@ export default async function Home() {
       id="top"
       className="min-h-screen overflow-hidden bg-white text-slate-950"
     >
+      
       {/* Header */}
       <Header />
 

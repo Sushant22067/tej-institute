@@ -17,6 +17,8 @@ const exportGroups = [
     ["registrationNo", "Registration Number"], ["rollNumber", "Roll Number"],
     ["studentName", "Student Name"], ["dateOfBirth", "Date of Birth"],
     ["examDate", "Date of Examination"], ["gender", "Gender"],
+    ["interestedStream", "Interested Stream"],
+    ["interestedStreamOther", "Interested Stream (Other — Custom Answer)"],
     ["currentClass", "Standard / Class"], ["status", "Registration Status"],
     ["createdAt", "Registration Date"], ["updatedAt", "Last Updated"],
   ] },
