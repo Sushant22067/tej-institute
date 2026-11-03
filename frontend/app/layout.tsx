@@ -2,11 +2,14 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import MainWebsiteContact from "@/components/MainWebsiteContact";
+import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 
 export const metadata: Metadata = {
   title: "TEJ Institute | Focused Learning. Strong Foundations.",
+
   description:
     "TEJ Institute provides focused academic learning, structured preparation and student guidance.",
+
   keywords: [
     "TEJ Institute",
     "TEJ Education",
@@ -15,12 +18,44 @@ export const metadata: Metadata = {
     "Virar",
     "Vasai",
   ],
+
+  manifest: "/manifest.json",
+
+  applicationName: "TEJ Institute",
+
+  appleWebApp: {
+    capable: true,
+    title: "TEJ Institute",
+    statusBarStyle: "default",
+  },
+
+  icons: {
+    icon: [
+      {
+        url: "/icons/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+      },
+      {
+        url: "/icons/icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
+      },
+    ],
+    apple: [
+      {
+        url: "/icons/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#ffffff",
+  themeColor: "#075b9f",
 };
 
 export default function RootLayout({
@@ -31,7 +66,10 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
+        <ServiceWorkerRegister />
+
         {children}
+
         <MainWebsiteContact />
       </body>
     </html>
