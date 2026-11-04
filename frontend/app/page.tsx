@@ -17,6 +17,7 @@ import Footer from "@/components/Footer";
 import NewsEvents from "@/components/home/NewsEvents";
 import DiwaliOverlay from "@/components/DiwaliOverlay";
 import { getCurrentUser } from "@/lib/auth";
+import DiwaliWishWall from "@/components/DiwaliWishWall";
 
 export const dynamic = "force-dynamic";
 
@@ -78,6 +79,8 @@ export default async function Home() {
 
       {/* Hero */}
       <Hero />
+
+      <DiwaliWishWall />
 
       {/* Courses */}
       <Courses />

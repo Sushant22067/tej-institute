@@ -531,27 +531,26 @@ model Announcement {
   @@index([createdById])
 }
 
-
 model Testimonial {
-  id             String   @id @default(cuid())
-  name           String
-  category       String
-  text           String   @db.Text
+  id       String @id @default(cuid())
+  name     String
+  category String
+  text     String @db.Text
 
-  mediaType      String   @default("TEXT")
-  driveFileId    String?
-  driveFolderId  String?
-  mediaUrl       String?
-  thumbnailUrl   String?
-  fileName       String?
-  fileSize       Int?
-  mimeType       String?
+  mediaType     String  @default("TEXT")
+  driveFileId   String?
+  driveFolderId String?
+  mediaUrl      String?
+  thumbnailUrl  String?
+  fileName      String?
+  fileSize      Int?
+  mimeType      String?
 
-  published      Boolean  @default(false)
-  displayOrder   Int      @default(0)
+  published    Boolean @default(false)
+  displayOrder Int     @default(0)
 
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([published, displayOrder])
   @@index([createdAt])
@@ -559,8 +558,8 @@ model Testimonial {
 }
 
 model TSTSRegistration {
-  id                 String   @id @default(cuid())
-  registrationNo     String   @unique
+  id             String @id @default(cuid())
+  registrationNo String @unique
 
   studentName        String
   dateOfBirth        DateTime
@@ -571,22 +570,22 @@ model TSTSRegistration {
   schoolBoard        String?
   previousPercentage Float?
 
-  studentEmail       String
-  studentPhone       String
-  parentName         String
-  parentPhone        String
-  address            String
-  city               String
-  rollNumber         String?  @unique
-  resultMarks        Float?
-  interestedStream   String?
+  studentEmail          String
+  studentPhone          String
+  parentName            String
+  parentPhone           String
+  address               String
+  city                  String
+  rollNumber            String?   @unique
+  resultMarks           Float?
+  interestedStream      String?
   interestedStreamOther String?
-  resultStatus       String?
-  resultPublished    Boolean  @default(false)
-  guardianConsent    Boolean  @default(false)
-  emailSent          Boolean  @default(false)
-  emailSentAt        DateTime?
-  status             String   @default("REGISTERED")
+  resultStatus          String?
+  resultPublished       Boolean   @default(false)
+  guardianConsent       Boolean   @default(false)
+  emailSent             Boolean   @default(false)
+  emailSentAt           DateTime?
+  status                String    @default("REGISTERED")
 
   physicsMarks       Float?
   chemistryMarks     Float?
@@ -602,20 +601,31 @@ model TSTSRegistration {
   englishMaxMarks       Float?
   mentalAbilityMaxMarks Float?
 
-  physicsGrade          String?
-  chemistryGrade        String?
-  biologyGrade          String?
-  mathematicsGrade      String?
-  englishGrade          String?
-  mentalAbilityGrade    String?
+  physicsGrade       String?
+  chemistryGrade     String?
+  biologyGrade       String?
+  mathematicsGrade   String?
+  englishGrade       String?
+  mentalAbilityGrade String?
 
-  overallGrade          String?
+  overallGrade String?
 
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([studentName])
   @@index([studentEmail])
+  @@index([createdAt])
+}
+
+model DiwaliWish {
+  id          String   @id @default(cuid())
+  deviceId    String   @unique
+  studentName String
+  message     String
+  position    Int      @unique
+  createdAt   DateTime @default(now())
+
   @@index([createdAt])
 }
 
