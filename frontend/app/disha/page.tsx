@@ -380,7 +380,7 @@ export default function TejDishaPage() {
                 <div className="max-w-2xl">
                   <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
                     <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />
-                    Kal &amp; Abhikshamata Chachani (Class 10 Stream Guidance)
+                    Career Inclination & Aptitude Assessment (Class 10 Stream Guidance)
                   </div>
                   <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
                     Discover Your Right Stream After 10th with{" "}
@@ -781,7 +781,7 @@ export default function TejDishaPage() {
                     <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-blue-700">
-                          PART A • KAL CHACHANI
+                          PART A • CAREER INCLINATION
                         </span>
                         <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">
                           28 Items • 15 Mins
@@ -800,7 +800,7 @@ export default function TejDishaPage() {
                     <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-blue-700">
-                          PART B • ABHIKSHAMATA
+                          PART B • APTITUDE EVALUATION
                         </span>
                         <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">
                           24 MCQs • 30 Mins
@@ -886,7 +886,7 @@ export default function TejDishaPage() {
                   Section 1 • Interest Inventory
                 </div>
                 <div className="text-sm font-bold">
-                  Part A: Kal Chachani ({partACompleted}/28)
+                  Part A: Career Inclination ({partACompleted}/28)
                 </div>
               </button>
               <button
@@ -902,7 +902,7 @@ export default function TejDishaPage() {
                   Section 2 • Cognitive Reasoning
                 </div>
                 <div className="text-sm font-bold">
-                  Part B: Abhikshamata ({partBCompleted}/24)
+                  Part B: Aptitude Evaluation ({partBCompleted}/24)
                 </div>
               </button>
             </div>
@@ -1153,7 +1153,7 @@ export default function TejDishaPage() {
 
                 <div className="border-l-2 border-blue-700 pl-4 text-right">
                   <div className="text-base font-extrabold uppercase tracking-wide text-slate-950 sm:text-lg">
-                    TEJ DISHA — KAL-ABHIKSHAMATA CHACHANI
+                    TEJ DISHA — CAREER INCLINATION & APTITUDE ASSESSMENT
                   </div>
                   <div className="text-xs text-slate-600">
                     Career Inclination &amp; Cognitive Aptitude Assessment Report
@@ -1178,8 +1178,7 @@ export default function TejDishaPage() {
               </div>
 
               <p className="mt-3 text-[11px] leading-relaxed text-slate-700">
-                Students appeared for the <strong>TEJ Disha</strong> (Kal and
-                Abhikshamata Chachani) conducted by <strong>TEJ Institute</strong>. These
+                Students appeared for the <strong>TEJ Disha</strong> (Career Inclination & Aptitude Assessment) conducted by <strong>TEJ Institute</strong>. These
                 assessments evaluate your inclination towards <strong>7 career fields</strong>{" "}
                 and your cognitive abilities across <strong>4 aptitude areas</strong> to guide
                 informed stream selection after 10th standard.
