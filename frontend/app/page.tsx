@@ -15,9 +15,7 @@ import DigitalLearning from "@/components/DigitalLearning";
 import FAQ from "@/components/FAQ";
 import Footer from "@/components/Footer";
 import NewsEvents from "@/components/home/NewsEvents";
-import DiwaliOverlay from "@/components/DiwaliOverlay";
 import { getCurrentUser } from "@/lib/auth";
-import DiwaliWishWall from "@/components/DiwaliWishWall";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +67,6 @@ export default async function Home() {
       id="top"
       className="tej-diwali-theme min-h-screen overflow-hidden bg-white text-slate-950"
     >
-      <DiwaliOverlay />
       
       {/* Header */}
       <Header />
@@ -79,8 +76,6 @@ export default async function Home() {
 
       {/* Hero */}
       <Hero />
-
-      <DiwaliWishWall />
 
       {/* Courses */}
       <Courses />

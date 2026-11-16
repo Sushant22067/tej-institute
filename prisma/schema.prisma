@@ -629,6 +629,20 @@ model DiwaliWish {
   @@index([createdAt])
 }
 
+model StudentFeedback {
+  id              String   @id @default(cuid())
+  studentName     String?
+  feedbackDate    DateTime
+  classCourse     String
+  batchTiming     String
+  ratings         Json     // Stores { param1: "Excellent", ..., param8: "Good" }
+  appreciateMost  String?  @db.Text
+  improvements    String?  @db.Text
+  recommend       String
+  signature       String?
+  createdAt       DateTime @default(now())
+}
+
 enum FeeStatus {
   PENDING
   PARTIAL
