@@ -1,0 +1,1217 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  FileText,
+  Download,
+  Sparkles,
+  Upload,
+  CheckSquare,
+  Square,
+  Printer,
+  BookOpen,
+  ClipboardList,
+  Loader2,
+  Eye,
+  EyeOff,
+  Edit3,
+} from "lucide-react";
+
+interface QuestionItem {
+  qNo: string;
+  questionText: string;
+  options?: string[];
+  subQuestions?: string[];
+  marks: number;
+  answerOrHint: string;
+}
+
+interface SectionItem {
+  sectionName: string;
+  sectionTitle: string;
+  sectionInstruction: string;
+  sectionTotalMarks: number;
+  questions: QuestionItem[];
+}
+
+interface GeneratedPaper {
+  generalInstructions: string[];
+  sections: SectionItem[];
+}
+
+const QUESTION_FORMATS = [
+  { id: "MCQ", label: "MCQ (Multiple Choice - 1M)" },
+  { id: "Assertion-Reason", label: "Assertion & Reason (1M)" },
+  { id: "VSA", label: "VSA (Very Short Answer - 1M)" },
+  { id: "SA-I", label: "Short Answer - I (2 Marks)" },
+  { id: "SA-II", label: "Short Answer - II (3 Marks)" },
+  { id: "Case-Study", label: "Case Study / Source-Based (4M)" },
+  { id: "Long-Answer", label: "Long Answer / Derivations (4M / 5M)" },
+];
+
+// Cleans raw LaTeX ($...$, \times, ^2, etc.) into crisp readable board notation
+function formatMathText(raw: string): string {
+  if (!raw) return "";
+  return raw
+    .replace(/\$\$/g, "")
+    .replace(/\$/g, "")
+    .replace(/\\times/g, "×")
+    .replace(/\\div/g, "÷")
+    .replace(/\\pm/g, "±")
+    .replace(/\\approx/g, "≈")
+    .replace(/\\neq/g, "≠")
+    .replace(/\\leq/g, "≤")
+    .replace(/\\geq/g, "≥")
+    .replace(/\\rightarrow|\\to/g, "→")
+    .replace(/\\rightleftharpoons/g, "⇌")
+    .replace(/\\Delta/g, "Δ")
+    .replace(/\\theta/g, "θ")
+    .replace(/\\pi/g, "π")
+    .replace(/\\omega/g, "ω")
+    .replace(/\\Omega/g, "Ω")
+    .replace(/\\mu/g, "μ")
+    .replace(/\\lambda/g, "λ")
+    .replace(/\\alpha/g, "α")
+    .replace(/\\beta/g, "β")
+    .replace(/\\gamma/g, "γ")
+    .replace(/\\phi/g, "φ")
+    .replace(/\\rho/g, "ρ")
+    .replace(/\\sigma/g, "σ")
+    .replace(/\\epsilon_0/g, "ε₀")
+    .replace(/\\epsilon/g, "ε")
+    .replace(/\\sqrt\{([^}]+)\}/g, "√($1)")
+    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "($1/$2)")
+    .replace(/\\underline\{([^}]+)\}/g, "$1")
+    .replace(/\\text\{([^}]+)\}/g, "$1")
+    .replace(/~/g, " ")
+    .replace(/\^\{2\}|\^2/g, "²")
+    .replace(/\^\{3\}|\^3/g, "³")
+    .replace(/\^\{-1\}|\^-1/g, "⁻¹")
+    .replace(/\^\{-2\}|\^-2/g, "⁻²")
+    .replace(/\^\{([^}]+)\}/g, "^$1")
+    .replace(/_\{0\}|_0/g, "₀")
+    .replace(/_\{1\}|_1/g, "₁")
+    .replace(/_\{2\}|_2/g, "₂")
+    .replace(/_\{([^}]+)\}/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Ensures MCQ options always render in strict (A), (B), (C), (D) order
+function normalizeOptions(options?: string[]): string[] {
+  if (!options || options.length === 0) return [];
+  const cleaned = options.map((opt) =>
+    formatMathText(opt).replace(/^\(\s*([A-Da-d1-4])\s*\)\s*/, (_, label) => {
+      const map: Record<string, string> = { "1": "A", "2": "B", "3": "C", "4": "D" };
+      const letter = map[label] || label.toUpperCase();
+      return `(${letter}) `;
+    })
+  );
+  return cleaned.sort((a, b) => a.localeCompare(b));
+}
+
+// ASCII-safe fallback for jsPDF standard fonts
+function toPdfAscii(str: string): string {
+  return formatMathText(str)
+    .replace(/₀/g, "0")
+    .replace(/₁/g, "1")
+    .replace(/₂/g, "2")
+    .replace(/²/g, "^2")
+    .replace(/³/g, "^3")
+    .replace(/⁻¹/g, "^-1")
+    .replace(/⁻²/g, "^-2")
+    .replace(/Δ/g, "Delta ")
+    .replace(/θ/g, "theta")
+    .replace(/π/g, "pi")
+    .replace(/ω/g, "omega")
+    .replace(/Ω/g, "Ohm")
+    .replace(/μ/g, "u")
+    .replace(/λ/g, "lambda")
+    .replace(/α/g, "alpha")
+    .replace(/β/g, "beta")
+    .replace(/γ/g, "gamma")
+    .replace(/φ/g, "phi")
+    .replace(/ρ/g, "rho")
+    .replace(/σ/g, "sigma")
+    .replace(/ε/g, "epsilon")
+    .replace(/√/g, "sqrt")
+    .replace(/→/g, "->")
+    .replace(/⇌/g, "<=>")
+    .replace(/≤/g, "<=")
+    .replace(/≥/g, ">=")
+    .replace(/≠/g, "!=")
+    .replace(/≈/g, "~=")
+    .replace(/±/g, "+/-")
+    .replace(/×/g, "x")
+    .replace(/÷/g, "/")
+    .replace(/[–—]/g, "-")
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"');
+}
+
+async function resolveLogoBase64(url: string): Promise<string | null> {
+  if (!url) return null;
+  if (url.startsWith("data:image/")) return url;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () =>
+        resolve(typeof reader.result === "string" ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export default function TejQuestionBuilderPage() {
+  const [instituteName, setInstituteName] = useState("TEJ INSTITUTE");
+  const [instituteSubtext, setInstituteSubtext] = useState(
+    "Focused Learning. Strong Foundations. | XI • XII (Science & Commerce) • JEE • NEET • MHT-CET"
+  );
+  const [logoUrl, setLogoUrl] = useState<string>("/icons/icon-192.png");
+
+  const [docType, setDocType] = useState<"Question Paper" | "Question Bank">(
+    "Question Paper"
+  );
+  const [board, setBoard] = useState("CBSE Board");
+  const [stream, setStream] = useState("Science");
+  const [subject, setSubject] = useState("Physics");
+  const [chapters, setChapters] = useState(
+    "Electrostatics, Current Electricity, Magnetism & Matter, EMI, AC & EM Waves"
+  );
+  const [testTitle, setTestTitle] = useState("R2-01");
+  const [examDate, setExamDate] = useState(
+    new Date().toISOString().split("T")[0]
+  );
+  const [totalMarks, setTotalMarks] = useState<number>(70);
+  const [duration, setDuration] = useState("3 Hours");
+  const [difficulty, setDifficulty] = useState("Board Standard (Moderate)");
+  const [selectedFormats, setSelectedFormats] = useState<string[]>([
+    "MCQ",
+    "Assertion-Reason",
+    "SA-I",
+    "SA-II",
+    "Case-Study",
+    "Long-Answer",
+  ]);
+  const [customInstructions, setCustomInstructions] = useState("");
+
+  const [loading, setLoading] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [paperData, setPaperData] = useState<GeneratedPaper | null>(null);
+  const [includeAnswerKey, setIncludeAnswerKey] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setLogoUrl(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const toggleFormat = (id: string) => {
+    setSelectedFormats((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const formatDisplayDate = (dateStr: string) => {
+    if (!dateStr) return "";
+    const [y, m, d] = dateStr.split("-");
+    return `${d}/${m}/${y}`;
+  };
+
+  const handleGenerate = async () => {
+    if (selectedFormats.length === 0) {
+      setError("Please select at least one question format.");
+      return;
+    }
+    if (!subject.trim() || !chapters.trim()) {
+      setError("Please enter both Subject and Chapter name(s).");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/generate-paper", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          docType,
+          board,
+          stream,
+          subject,
+          chapters,
+          testTitle,
+          totalMarks,
+          duration,
+          selectedFormats,
+          difficulty,
+          customInstructions,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to generate paper");
+      setPaperData(data);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDownloadPDF = async () => {
+    if (!paperData) return;
+    setDownloadingPdf(true);
+    setError(null);
+
+    try {
+      const { jsPDF } = await import("jspdf");
+      const doc = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+      });
+
+      const pageWidth = 210;
+      const pageHeight = 297;
+      const margin = 14;
+      const contentWidth = pageWidth - margin * 2;
+      let y = 13;
+
+      const ensureSpace = (neededMm: number) => {
+        if (y + neededMm > pageHeight - 15) {
+          doc.addPage();
+          y = 14;
+        }
+      };
+
+      // Logo
+      const base64Logo = await resolveLogoBase64(logoUrl);
+      if (base64Logo) {
+        try {
+          const imgFormat = base64Logo.includes("image/jpeg") ? "JPEG" : "PNG";
+          doc.addImage(base64Logo, imgFormat, margin, y, 15, 15);
+        } catch {
+          // Ignore image load errors
+        }
+      }
+
+      // Header
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(16);
+      doc.text(toPdfAscii(instituteName.toUpperCase()), pageWidth / 2, y + 5.5, {
+        align: "center",
+      });
+
+      if (instituteSubtext) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.text(toPdfAscii(instituteSubtext), pageWidth / 2, y + 10.5, {
+          align: "center",
+        });
+      }
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.text(
+        toPdfAscii(`${board}  •  ${stream} Stream  •  ${docType}`).toUpperCase(),
+        pageWidth / 2,
+        y + 15.5,
+        { align: "center" }
+      );
+
+      y += 19;
+      doc.setLineWidth(0.5);
+      doc.line(margin, y, pageWidth - margin, y);
+      y += 4.5;
+
+      // Exam Metadata Box
+      doc.setFontSize(9.5);
+      doc.setFont("helvetica", "bold");
+      doc.text(`Test Title: ${toPdfAscii(testTitle)}`, margin, y);
+      doc.text(`Date: ${formatDisplayDate(examDate)}`, pageWidth - margin, y, {
+        align: "right",
+      });
+      y += 4.8;
+
+      doc.text(`Subject: ${toPdfAscii(subject)}`, margin, y);
+      if (docType === "Question Paper") {
+        doc.text(
+          `Max. Marks: ${totalMarks}   |   Time: ${toPdfAscii(duration)}`,
+          pageWidth - margin,
+          y,
+          { align: "right" }
+        );
+      } else {
+        doc.text("Chapter-Wise Question Bank", pageWidth - margin, y, {
+          align: "right",
+        });
+      }
+      y += 4.8;
+
+      const chapterLines = doc.splitTextToSize(
+        `Chapter(s): ${toPdfAscii(chapters)}`,
+        contentWidth
+      );
+      doc.text(chapterLines, margin, y);
+      y += chapterLines.length * 4.2 + 1;
+
+      doc.setLineWidth(0.6);
+      doc.line(margin, y, pageWidth - margin, y);
+      y += 4.5;
+
+      // General Instructions
+      if (paperData.generalInstructions?.length > 0) {
+        doc.setFont("times", "bold");
+        doc.setFontSize(9.5);
+        doc.text("General Instructions:", margin, y);
+        y += 4.2;
+
+        doc.setFont("times", "normal");
+        doc.setFontSize(9);
+        paperData.generalInstructions.forEach((inst, idx) => {
+          const lines = doc.splitTextToSize(
+            `${idx + 1}. ${toPdfAscii(inst)}`,
+            contentWidth
+          );
+          ensureSpace(lines.length * 3.8 + 1);
+          doc.text(lines, margin, y);
+          y += lines.length * 3.8 + 0.6;
+        });
+        y += 2.5;
+      }
+
+      // Sections & Questions
+      for (const sec of paperData.sections || []) {
+        ensureSpace(22);
+
+        doc.setFillColor(238, 238, 238);
+        doc.rect(margin, y - 3.5, contentWidth, 6.2, "F");
+        doc.setLineWidth(0.3);
+        doc.line(margin, y - 3.5, pageWidth - margin, y - 3.5);
+        doc.line(margin, y + 2.7, pageWidth - margin, y + 2.7);
+
+        doc.setFont("times", "bold");
+        doc.setFontSize(10);
+        doc.text(
+          toPdfAscii(`${sec.sectionName}: ${sec.sectionTitle}`).toUpperCase(),
+          pageWidth / 2,
+          y + 0.7,
+          { align: "center" }
+        );
+        y += 7;
+
+        doc.setFont("times", "bold");
+        doc.setFontSize(9.5);
+        doc.text(toPdfAscii(sec.sectionInstruction), margin, y);
+        if (docType === "Question Paper") {
+          doc.text(`[${sec.sectionTotalMarks} Marks]`, pageWidth - margin, y, {
+            align: "right",
+          });
+        }
+        y += 5.2;
+
+        for (const q of sec.questions || []) {
+          const cleanNo = toPdfAscii(q.qNo).replace(/^Q\.?\s*/i, "Q.");
+          const qLines = doc.splitTextToSize(
+            `${cleanNo}  ${toPdfAscii(q.questionText)}`,
+            contentWidth - 13
+          );
+          const sortedOpts = normalizeOptions(q.options);
+
+          // Pre-calculate total height of question + options so it NEVER splits across pages
+          let blockHeight = qLines.length * 4.3 + 2;
+          if (sortedOpts.length > 0) {
+            blockHeight += Math.ceil(sortedOpts.length / 2) * 4.6 + 1;
+          }
+          if (q.subQuestions && q.subQuestions.length > 0) {
+            blockHeight += q.subQuestions.length * 4.6 + 1;
+          }
+          ensureSpace(blockHeight);
+
+          doc.setFont("times", "normal");
+          doc.setFontSize(10);
+          doc.text(qLines, margin, y);
+
+          doc.setFont("times", "bold");
+          doc.setFontSize(9.5);
+          doc.text(`(${q.marks})`, pageWidth - margin, y, { align: "right" });
+
+          y += qLines.length * 4.3 + 1;
+
+          if (sortedOpts.length > 0) {
+            doc.setFont("times", "normal");
+            doc.setFontSize(9.5);
+            const colWidth = (contentWidth - 10) / 2;
+            for (let i = 0; i < sortedOpts.length; i += 2) {
+              const leftOpt = doc.splitTextToSize(
+                toPdfAscii(sortedOpts[i] || ""),
+                colWidth - 2
+              );
+              const rightOpt = doc.splitTextToSize(
+                toPdfAscii(sortedOpts[i + 1] || ""),
+                colWidth - 2
+              );
+              const rowLines = Math.max(leftOpt.length, rightOpt.length);
+              doc.text(leftOpt, margin + 7, y);
+              if (sortedOpts[i + 1]) {
+                doc.text(rightOpt, margin + 7 + colWidth, y);
+              }
+              y += rowLines * 4.1 + 0.6;
+            }
+            y += 1;
+          }
+
+          if (q.subQuestions && q.subQuestions.length > 0) {
+            doc.setFont("times", "normal");
+            doc.setFontSize(9.5);
+            for (const sub of q.subQuestions) {
+              const subLines = doc.splitTextToSize(
+                toPdfAscii(sub),
+                contentWidth - 10
+              );
+              doc.text(subLines, margin + 7, y);
+              y += subLines.length * 4.1 + 0.6;
+            }
+            y += 1;
+          }
+
+          y += 1.5;
+        }
+        y += 2;
+      }
+
+      // Optional Answer Key
+      if (includeAnswerKey && paperData.sections?.length > 0) {
+        doc.addPage();
+        y = 15;
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11.5);
+        doc.text(
+          `${toPdfAscii(instituteName)} - ANSWER KEY & MARKING SCHEME`,
+          pageWidth / 2,
+          y,
+          { align: "center" }
+        );
+        y += 5.5;
+        doc.setLineWidth(0.4);
+        doc.line(margin, y, pageWidth - margin, y);
+        y += 5.5;
+
+        for (const sec of paperData.sections) {
+          ensureSpace(12);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(9.5);
+          doc.text(toPdfAscii(sec.sectionName), margin, y);
+          y += 4.5;
+
+          doc.setFont("times", "normal");
+          doc.setFontSize(9.5);
+          for (const q of sec.questions || []) {
+            const ansLines = doc.splitTextToSize(
+              `${toPdfAscii(q.qNo)}: ${toPdfAscii(q.answerOrHint)}`,
+              contentWidth - 4
+            );
+            ensureSpace(ansLines.length * 4 + 1.5);
+            doc.text(ansLines, margin + 2, y);
+            y += ansLines.length * 4 + 1;
+          }
+          y += 2.5;
+        }
+      }
+
+      // Clean Footer (No URL or Timestamp)
+      const totalPages = doc.getNumberOfPages();
+      for (let p = 1; p <= totalPages; p++) {
+        doc.setPage(p);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.setTextColor(90);
+        doc.text(
+          `${toPdfAscii(instituteName)}  |  ${toPdfAscii(subject)} (${toPdfAscii(
+            testTitle
+          )})`,
+          margin,
+          pageHeight - 8
+        );
+        doc.text(
+          `Page ${p} of ${totalPages}`,
+          pageWidth - margin,
+          pageHeight - 8,
+          { align: "right" }
+        );
+        doc.setTextColor(0);
+      }
+
+      const fileName = `${instituteName.replace(/\s+/g, "_")}_${subject.replace(
+        /\s+/g,
+        "_"
+      )}_${testTitle.replace(/\s+/g, "_")}.pdf`;
+
+      doc.save(fileName);
+    } catch (err) {
+      console.error("PDF generation failed:", err);
+      setError("PDF export failed. Use the Print button to Save as PDF.");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      {/* STRICT PRINT RULES: Removes browser date/time header & localhost URL footer, prevents split questions */}
+      <style jsx global>{`
+        @page {
+          size: A4 portrait;
+          margin: 0mm;
+        }
+        @media print {
+          html,
+          body {
+            background: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          .no-print {
+            display: none !important;
+          }
+          .print-wrapper {
+            padding: 0 !important;
+            margin: 0 !important;
+            overflow: visible !important;
+            display: block !important;
+          }
+          #printable-paper {
+            width: 100% !important;
+            min-height: auto !important;
+            margin: 0 !important;
+            padding: 13mm 15mm !important;
+            border: none !important;
+            box-shadow: none !important;
+          }
+          .question-block {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+          }
+          .section-header-block {
+            break-after: avoid !important;
+            page-break-after: avoid !important;
+          }
+          .answer-key-block {
+            break-before: page !important;
+            page-break-before: always !important;
+          }
+        }
+      `}</style>
+
+      {/* Top Navigation Bar (Hidden during print) */}
+      <header className="no-print bg-slate-900 text-white px-6 py-4 shadow-md flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="bg-amber-500 text-slate-950 p-2 rounded-lg font-bold">
+            <FileText className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold tracking-wide">
+              TEJ INSTITUTE — AI Theory Paper & Question Bank Studio
+            </h1>
+            <p className="text-xs text-slate-400">
+              CBSE & Maharashtra HSC Board Automated Assessment Generator
+            </p>
+          </div>
+        </div>
+
+        {paperData && (
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => setEditMode(!editMode)}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border transition ${
+                editMode
+                  ? "bg-amber-500 text-slate-950 border-amber-500"
+                  : "bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700"
+              }`}
+            >
+              <Edit3 className="w-4 h-4" />
+              {editMode ? "Done Editing" : "Edit Preview"}
+            </button>
+
+            <button
+              onClick={() => {
+                setEditMode(false);
+                setTimeout(() => window.print(), 100);
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition"
+            >
+              <Printer className="w-4 h-4" />
+              Clean Print
+            </button>
+
+            <button
+              onClick={handleDownloadPDF}
+              disabled={downloadingPdf}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-500 hover:bg-emerald-600 text-slate-950 transition shadow-sm disabled:opacity-60"
+            >
+              {downloadingPdf ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Download className="w-4 h-4" />
+              )}
+              {downloadingPdf ? "Generating PDF..." : "Download PDF"}
+            </button>
+          </div>
+        )}
+      </header>
+
+      {/* Main Workspace */}
+      <main className="print-wrapper max-w-[1440px] mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* LEFT SIDEBAR: CONFIGURATION FORM (Hidden during print) */}
+        <div className="no-print lg:col-span-4 space-y-5 bg-white p-5 rounded-xl border border-slate-200 shadow-sm h-fit">
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              1. Select Output Mode
+            </label>
+            <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setDocType("Question Paper")}
+                className={`flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-semibold transition ${
+                  docType === "Question Paper"
+                    ? "bg-slate-900 text-white shadow"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <ClipboardList className="w-4 h-4" />
+                Question Paper
+              </button>
+              <button
+                type="button"
+                onClick={() => setDocType("Question Bank")}
+                className={`flex items-center justify-center gap-2 py-2 px-3 rounded-md text-sm font-semibold transition ${
+                  docType === "Question Bank"
+                    ? "bg-slate-900 text-white shadow"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <BookOpen className="w-4 h-4" />
+                Question Bank
+              </button>
+            </div>
+          </div>
+
+          {/* Institute Logo & Name */}
+          <div className="space-y-3 pt-2 border-t border-slate-100">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+              2. Institute Branding
+            </label>
+            <div className="flex items-center gap-3">
+              <div className="w-14 h-14 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+                {logoUrl ? (
+                  <img
+                    src={logoUrl}
+                    alt="Institute Logo"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).style.display =
+                        "none";
+                    }}
+                    className="w-full h-full object-contain p-1"
+                  />
+                ) : (
+                  <span className="text-[10px] text-slate-400 text-center">
+                    No Logo
+                  </span>
+                )}
+              </div>
+              <div className="flex-1">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md text-xs font-medium cursor-pointer transition">
+                  <Upload className="w-3.5 h-3.5" />
+                  Upload Institute Logo
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleLogoUpload}
+                    className="hidden"
+                  />
+                </label>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  PNG/JPG recommended for header
+                </p>
+              </div>
+            </div>
+
+            <input
+              type="text"
+              value={instituteName}
+              onChange={(e) => setInstituteName(e.target.value)}
+              placeholder="Institute Name"
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 outline-none font-semibold"
+            />
+            <input
+              type="text"
+              value={instituteSubtext}
+              onChange={(e) => setInstituteSubtext(e.target.value)}
+              placeholder="Subtitle / Branches / Tagline"
+              className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 outline-none"
+            />
+          </div>
+
+          {/* Board, Stream & Exam Metadata */}
+          <div className="space-y-3 pt-2 border-t border-slate-100">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+              3. Board & Syllabus Details
+            </label>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Board
+                </label>
+                <select
+                  value={board}
+                  onChange={(e) => setBoard(e.target.value)}
+                  className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white font-medium"
+                >
+                  <option value="Maharashtra State Board (HSC)">
+                    Maharashtra HSC Board
+                  </option>
+                  <option value="CBSE Board">CBSE Board</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Stream
+                </label>
+                <select
+                  value={stream}
+                  onChange={(e) => setStream(e.target.value)}
+                  className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white font-medium"
+                >
+                  <option value="Science">Science (XI / XII)</option>
+                  <option value="Commerce">Commerce (XI / XII)</option>
+                  <option value="Class 10">Class 10 (SSC / CBSE)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Subject
+                </label>
+                <input
+                  type="text"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="e.g., Physics, Chemistry"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Test Title
+                </label>
+                <input
+                  type="text"
+                  value={testTitle}
+                  onChange={(e) => setTestTitle(e.target.value)}
+                  placeholder="e.g., R2-01 / PRELIM - I"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                Chapter Name(s)
+              </label>
+              <textarea
+                rows={2}
+                value={chapters}
+                onChange={(e) => setChapters(e.target.value)}
+                placeholder="Enter single or multiple chapters..."
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Date
+                </label>
+                <input
+                  type="date"
+                  value={examDate}
+                  onChange={(e) => setExamDate(e.target.value)}
+                  className="w-full px-2 py-2 text-xs border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Total Marks
+                </label>
+                <input
+                  type="number"
+                  value={totalMarks}
+                  onChange={(e) => setTotalMarks(Number(e.target.value))}
+                  className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Duration
+                </label>
+                <input
+                  type="text"
+                  value={duration}
+                  onChange={(e) => setDuration(e.target.value)}
+                  placeholder="3 Hours"
+                  className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Question Format Checkboxes */}
+          <div className="space-y-2.5 pt-2 border-t border-slate-100">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+              4. Select Question Formats
+            </label>
+            <div className="space-y-1.5">
+              {QUESTION_FORMATS.map((fmt) => {
+                const checked = selectedFormats.includes(fmt.id);
+                return (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    onClick={() => toggleFormat(fmt.id)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg border text-left text-xs font-medium transition ${
+                      checked
+                        ? "bg-slate-900/5 border-slate-900 text-slate-900"
+                        : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {checked ? (
+                      <CheckSquare className="w-4 h-4 text-slate-900 shrink-0" />
+                    ) : (
+                      <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                    )}
+                    <span>{fmt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Difficulty & Answer Key Option */}
+          <div className="space-y-3 pt-2 border-t border-slate-100">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                Difficulty / Focus
+              </label>
+              <select
+                value={difficulty}
+                onChange={(e) => setDifficulty(e.target.value)}
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="Board Standard (Moderate)">
+                  Board Standard (PYQ + Textbook Focus)
+                </option>
+                <option value="High-Scoring / Competency Based">
+                  Competency & Application Based
+                </option>
+                <option value="Hard / Numerical Heavy">
+                  Challenging (Numerical & Derivation Heavy)
+                </option>
+              </select>
+            </div>
+
+            <input
+              type="text"
+              value={customInstructions}
+              onChange={(e) => setCustomInstructions(e.target.value)}
+              placeholder="Optional: e.g., Include 2 numericals in Section C"
+              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
+            />
+
+            <button
+              type="button"
+              onClick={() => setIncludeAnswerKey(!includeAnswerKey)}
+              className="flex items-center gap-2 text-xs font-medium text-slate-700"
+            >
+              {includeAnswerKey ? (
+                <Eye className="w-4 h-4 text-emerald-600" />
+              ) : (
+                <EyeOff className="w-4 h-4 text-slate-400" />
+              )}
+              {includeAnswerKey
+                ? "Answer Key / Marking Scheme Included"
+                : "Answer Key Hidden (Student Copy)"}
+            </button>
+          </div>
+
+          {error && (
+            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+              {error}
+            </div>
+          )}
+
+          {/* Generate Button */}
+          <button
+            type="button"
+            onClick={handleGenerate}
+            disabled={loading}
+            className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-md transition disabled:opacity-60"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Generating {board.includes("HSC") ? "HSC" : "CBSE"} {docType}...
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-4 h-4 text-amber-400" />
+                Generate {docType}
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* RIGHT PANE: A4 LIVE PAPER PREVIEW */}
+        <div className="print-wrapper lg:col-span-8">
+          {!paperData && !loading && (
+            <div className="no-print h-full min-h-[650px] bg-white rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center p-8 text-center">
+              <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
+                <FileText className="w-8 h-8 text-slate-400" />
+              </div>
+              <h2 className="text-lg font-bold text-slate-800">
+                Ready to Build Your {docType}
+              </h2>
+              <p className="text-sm text-slate-500 max-w-md mt-1">
+                Configure your board pattern, subject, chapters, marks, and
+                question formats on the left, then click{" "}
+                <span className="font-semibold text-slate-800">
+                  Generate {docType}
+                </span>{" "}
+                to preview, print cleanly, or download as an A4 PDF.
+              </p>
+            </div>
+          )}
+
+          {loading && (
+            <div className="no-print h-full min-h-[650px] bg-white rounded-xl border border-slate-200 flex flex-col items-center justify-center p-8 text-center">
+              <Loader2 className="w-10 h-10 text-slate-900 animate-spin mb-4" />
+              <h3 className="text-base font-bold text-slate-800">
+                Drafting {subject} {docType} ({board})...
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Structuring sections and balancing {totalMarks} marks...
+              </p>
+            </div>
+          )}
+
+          {paperData && !loading && (
+            <div className="print-wrapper overflow-x-auto pb-8">
+              <div
+                id="printable-paper"
+                contentEditable={editMode}
+                suppressContentEditableWarning={true}
+                className={`mx-auto bg-white shadow-lg border border-slate-300 text-black font-serif ${
+                  editMode ? "ring-2 ring-amber-400 outline-none" : ""
+                }`}
+                style={{
+                  width: "210mm",
+                  minHeight: "297mm",
+                  padding: "13mm 15mm",
+                }}
+              >
+                {/* INSTITUTE HEADER */}
+                <div className="border-b-2 border-black pb-2.5 mb-2.5">
+                  <div className="flex items-center justify-between gap-4">
+                    {logoUrl && (
+                      <img
+                        src={logoUrl}
+                        alt="Logo"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).style.display =
+                            "none";
+                        }}
+                        className="w-14 h-14 object-contain"
+                      />
+                    )}
+                    <div className="flex-1 text-center">
+                      <h1 className="text-2xl font-extrabold tracking-wide uppercase leading-tight">
+                        {instituteName}
+                      </h1>
+                      {instituteSubtext && (
+                        <p className="text-[11px] font-sans font-semibold text-gray-800 mt-0.5">
+                          {instituteSubtext}
+                        </p>
+                      )}
+                      <div className="mt-1.5 inline-block px-3 py-0.5 border border-black text-[11px] font-sans font-bold uppercase tracking-wider">
+                        {board} • {stream} Stream • {docType}
+                      </div>
+                    </div>
+                    <div className="w-14 shrink-0" />
+                  </div>
+
+                  {/* EXAM METADATA GRID */}
+                  <div className="mt-2.5 pt-2 border-t border-black grid grid-cols-2 gap-y-1 text-xs font-sans">
+                    <div>
+                      <span className="font-bold">Test Title:</span> {testTitle}
+                    </div>
+                    <div className="text-right">
+                      <span className="font-bold">Date:</span>{" "}
+                      {formatDisplayDate(examDate)}
+                    </div>
+                    <div>
+                      <span className="font-bold">Subject:</span> {subject}
+                    </div>
+                    <div className="text-right">
+                      {docType === "Question Paper" ? (
+                        <>
+                          <span className="font-bold">Max. Marks:</span>{" "}
+                          {totalMarks} &nbsp;|&nbsp;{" "}
+                          <span className="font-bold">Time:</span> {duration}
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-bold">Format:</span> Chapter-Wise
+                          Question Bank
+                        </>
+                      )}
+                    </div>
+                    <div className="col-span-2">
+                      <span className="font-bold">Chapter(s):</span> {chapters}
+                    </div>
+                  </div>
+                </div>
+
+                {/* GENERAL INSTRUCTIONS */}
+                {paperData.generalInstructions?.length > 0 && (
+                  <div className="mb-3.5 text-xs leading-snug">
+                    <p className="font-bold underline mb-1">
+                      General Instructions:
+                    </p>
+                    <ol className="list-decimal list-inside space-y-0.5">
+                      {paperData.generalInstructions.map((inst, idx) => (
+                        <li key={idx}>{formatMathText(inst)}</li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+
+                {/* SECTIONS & QUESTIONS */}
+                <div className="space-y-4">
+                  {paperData.sections?.map((sec, sIdx) => (
+                    <div key={sIdx}>
+                      <div className="section-header-block">
+                        <div className="text-center border-y border-black py-1 mb-1.5 bg-gray-100">
+                          <h2 className="text-[13px] font-bold uppercase tracking-wider">
+                            {sec.sectionName}: {sec.sectionTitle}
+                          </h2>
+                        </div>
+
+                        <div className="flex justify-between items-baseline text-xs font-bold mb-2">
+                          <span>{formatMathText(sec.sectionInstruction)}</span>
+                          {docType === "Question Paper" && (
+                            <span>[{sec.sectionTotalMarks} Marks]</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2.5 text-[13px] leading-snug">
+                        {sec.questions?.map((q, qIdx) => {
+                          const sortedOptions = normalizeOptions(q.options);
+                          return (
+                            <div
+                              key={qIdx}
+                              className="question-block pl-0.5 pb-0.5"
+                            >
+                              <div className="flex justify-between items-start gap-3">
+                                <div className="flex-1">
+                                  <span className="font-bold mr-2">
+                                    {q.qNo}
+                                  </span>
+                                  <span>{formatMathText(q.questionText)}</span>
+                                </div>
+                                <span className="font-bold text-xs shrink-0">
+                                  ({q.marks})
+                                </span>
+                              </div>
+
+                              {/* Sorted MCQ Options in 2 Clean Columns */}
+                              {sortedOptions.length > 0 && (
+                                <div className="grid grid-cols-2 gap-x-6 gap-y-1 pl-7 mt-1.5 text-xs">
+                                  {sortedOptions.map((opt, oIdx) => (
+                                    <div key={oIdx}>{opt}</div>
+                                  ))}
+                                </div>
+                              )}
+
+                              {/* Case Study Sub-questions */}
+                              {q.subQuestions && q.subQuestions.length > 0 && (
+                                <div className="pl-7 mt-1.5 space-y-1 text-xs">
+                                  {q.subQuestions.map((sub, subIdx) => (
+                                    <div key={subIdx}>
+                                      {formatMathText(sub)}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* OPTIONAL ANSWER KEY */}
+                {includeAnswerKey && (
+                  <div className="answer-key-block mt-8 pt-4 border-t-2 border-dashed border-black">
+                    <h3 className="text-center text-sm font-bold uppercase tracking-wider mb-3">
+                      {instituteName} — Answer Key & Marking Scheme
+                    </h3>
+                    <div className="space-y-3 text-xs">
+                      {paperData.sections?.map((sec, sIdx) => (
+                        <div key={sIdx}>
+                          <p className="font-bold underline mb-1">
+                            {sec.sectionName}
+                          </p>
+                          <div className="space-y-1 pl-2">
+                            {sec.questions?.map((q, qIdx) => (
+                              <div key={qIdx} className="question-block">
+                                <span className="font-bold">{q.qNo}:</span>{" "}
+                                <span>{formatMathText(q.answerOrHint)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

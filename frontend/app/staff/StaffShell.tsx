@@ -25,6 +25,7 @@ const navigation = [
   { label: "Results", href: "/staff/results", icon: "chart-no-axes-column" },
   { label: "Assignments", href: "/staff/assignments", icon: "file-check" },
   { label: "TSTS", href: "/staff/tsts", icon: "book-open" },
+  { label: "Question Builder", href: "/question-builder", icon: "layout-dashboard" },
 ];
 
 const secondaryNavigation = [

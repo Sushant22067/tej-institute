@@ -1,11 +1,16 @@
-
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+
 import MainWebsiteContact from "@/components/MainWebsiteContact";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 
 export const metadata: Metadata = {
-  title: "TEJ Institute | Focused Learning. Strong Foundations.",
+  metadataBase: new URL("https://www.tejinstitute.in"),
+
+  title: {
+    default: "TEJ Institute | Focused Learning. Strong Foundations.",
+    template: "%s | TEJ Institute",
+  },
 
   description:
     "TEJ Institute provides focused academic learning, structured preparation and student guidance.",
@@ -27,6 +32,15 @@ export const metadata: Metadata = {
     capable: true,
     title: "TEJ Institute",
     statusBarStyle: "default",
+  },
+
+  openGraph: {
+    type: "website",
+    siteName: "TEJ Institute",
+    title: "TEJ Institute | Focused Learning. Strong Foundations.",
+    description:
+      "TEJ Institute provides focused academic learning, structured preparation and student guidance.",
+    url: "https://www.tejinstitute.in",
   },
 
   icons: {
@@ -55,7 +69,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#075b9f",
+  themeColor: "#093226",
 };
 
 export default function RootLayout({
@@ -65,8 +79,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>
+      <body className="tej-christmas-theme">
         <ServiceWorkerRegister />
+
 
         {children}
 
