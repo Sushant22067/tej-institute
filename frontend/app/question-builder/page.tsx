@@ -17,11 +17,18 @@ import {
   Edit3,
 } from "lucide-react";
 
+interface CaseStudyMcq {
+  prompt: string;
+  options: string[];
+}
+
 interface QuestionItem {
   qNo: string;
   questionText: string;
   options?: string[];
   subQuestions?: string[];
+  caseStudyItems?: CaseStudyMcq[];
+  orOption?: string;
   marks: number;
   answerOrHint: string;
 }
@@ -45,16 +52,18 @@ const QUESTION_FORMATS = [
   { id: "VSA", label: "VSA (Very Short Answer - 1M)" },
   { id: "SA-I", label: "Short Answer - I (2 Marks)" },
   { id: "SA-II", label: "Short Answer - II (3 Marks)" },
-  { id: "Case-Study", label: "Case Study / Source-Based (4M)" },
+  { id: "Case-Study", label: "Case Study (4 × 1M MCQs)" },
   { id: "Long-Answer", label: "Long Answer / Derivations (4M / 5M)" },
 ];
 
-// Cleans raw LaTeX ($...$, \times, ^2, etc.) into crisp readable board notation
+const ROMAN_SUB = ["(i)", "(ii)", "(iii)", "(iv)"];
+
 function formatMathText(raw: string): string {
   if (!raw) return "";
   return raw
     .replace(/\$\$/g, "")
     .replace(/\$/g, "")
+    .replace(/\\cdot/g, "·")
     .replace(/\\times/g, "×")
     .replace(/\\div/g, "÷")
     .replace(/\\pm/g, "±")
@@ -62,6 +71,8 @@ function formatMathText(raw: string): string {
     .replace(/\\neq/g, "≠")
     .replace(/\\leq/g, "≤")
     .replace(/\\geq/g, "≥")
+    .replace(/\\ll/g, "<<")
+    .replace(/\\gg/g, ">>")
     .replace(/\\rightarrow|\\to/g, "→")
     .replace(/\\rightleftharpoons/g, "⇌")
     .replace(/\\Delta/g, "Δ")
@@ -74,35 +85,40 @@ function formatMathText(raw: string): string {
     .replace(/\\alpha/g, "α")
     .replace(/\\beta/g, "β")
     .replace(/\\gamma/g, "γ")
+    .replace(/\\tau/g, "τ")
     .replace(/\\phi/g, "φ")
     .replace(/\\rho/g, "ρ")
     .replace(/\\sigma/g, "σ")
-    .replace(/\\epsilon_0/g, "ε₀")
-    .replace(/\\epsilon/g, "ε")
+    .replace(/\\epsilon_0|\\varepsilon_0/g, "ε₀")
+    .replace(/\\epsilon|\\varepsilon/g, "ε")
+    .replace(/\\circ/g, "°")
     .replace(/\\sqrt\{([^}]+)\}/g, "√($1)")
     .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "($1/$2)")
     .replace(/\\underline\{([^}]+)\}/g, "$1")
     .replace(/\\text\{([^}]+)\}/g, "$1")
     .replace(/~/g, " ")
-    .replace(/\^\{2\}|\^2/g, "²")
-    .replace(/\^\{3\}|\^3/g, "³")
-    .replace(/\^\{-1\}|\^-1/g, "⁻¹")
-    .replace(/\^\{-2\}|\^-2/g, "⁻²")
     .replace(/\^\{([^}]+)\}/g, "^$1")
-    .replace(/_\{0\}|_0/g, "₀")
-    .replace(/_\{1\}|_1/g, "₁")
-    .replace(/_\{2\}|_2/g, "₂")
     .replace(/_\{([^}]+)\}/g, "$1")
+    .replace(/([A-Za-z0-9])\^2(?!\d)/g, "$1²")
+    .replace(/([A-Za-z0-9])\^3(?!\d)/g, "$1³")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-// Ensures MCQ options always render in strict (A), (B), (C), (D) order
+function stripLeadingSubIndex(prompt: string): string {
+  return prompt.replace(/^\s*(?:\([ivxIVX1-4]+\)|[ivxIVX1-4]+[.)])\s*/, "");
+}
+
 function normalizeOptions(options?: string[]): string[] {
   if (!options || options.length === 0) return [];
   const cleaned = options.map((opt) =>
     formatMathText(opt).replace(/^\(\s*([A-Da-d1-4])\s*\)\s*/, (_, label) => {
-      const map: Record<string, string> = { "1": "A", "2": "B", "3": "C", "4": "D" };
+      const map: Record<string, string> = {
+        "1": "A",
+        "2": "B",
+        "3": "C",
+        "4": "D",
+      };
       const letter = map[label] || label.toUpperCase();
       return `(${letter}) `;
     })
@@ -110,26 +126,51 @@ function normalizeOptions(options?: string[]): string[] {
   return cleaned.sort((a, b) => a.localeCompare(b));
 }
 
-// ASCII-safe fallback for jsPDF standard fonts
 function toPdfAscii(str: string): string {
+  const supMap: Record<string, string> = {
+    "⁰": "0",
+    "¹": "1",
+    "²": "2",
+    "³": "3",
+    "⁴": "4",
+    "⁵": "5",
+    "⁶": "6",
+    "⁷": "7",
+    "⁸": "8",
+    "⁹": "9",
+    "⁺": "+",
+    "⁻": "-",
+  };
+  const subMap: Record<string, string> = {
+    "₀": "0",
+    "₁": "1",
+    "₂": "2",
+    "₃": "3",
+    "₄": "4",
+    "₅": "5",
+    "₆": "6",
+    "₇": "7",
+    "₈": "8",
+    "₉": "9",
+  };
+
   return formatMathText(str)
-    .replace(/₀/g, "0")
-    .replace(/₁/g, "1")
-    .replace(/₂/g, "2")
-    .replace(/²/g, "^2")
-    .replace(/³/g, "^3")
-    .replace(/⁻¹/g, "^-1")
-    .replace(/⁻²/g, "^-2")
+    .replace(
+      /[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+/g,
+      (m) => `^${[...m].map((c) => supMap[c]).join("")}`
+    )
+    .replace(/[₀₁₂₃₄₅₆₇₈₉]+/g, (m) => [...m].map((c) => subMap[c]).join(""))
     .replace(/Δ/g, "Delta ")
     .replace(/θ/g, "theta")
     .replace(/π/g, "pi")
     .replace(/ω/g, "omega")
-    .replace(/Ω/g, "Ohm")
+    .replace(/Ω/g, "ohm")
     .replace(/μ/g, "u")
     .replace(/λ/g, "lambda")
     .replace(/α/g, "alpha")
     .replace(/β/g, "beta")
     .replace(/γ/g, "gamma")
+    .replace(/τ/g, "tau")
     .replace(/φ/g, "phi")
     .replace(/ρ/g, "rho")
     .replace(/σ/g, "sigma")
@@ -144,9 +185,12 @@ function toPdfAscii(str: string): string {
     .replace(/±/g, "+/-")
     .replace(/×/g, "x")
     .replace(/÷/g, "/")
+    .replace(/·/g, ".")
+    .replace(/°/g, " deg")
     .replace(/[–—]/g, "-")
     .replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"');
+    .replace(/[“”]/g, '"')
+    .replace(/[^\x20-\x7E]/g, "");
 }
 
 async function resolveLogoBase64(url: string): Promise<string | null> {
@@ -298,7 +342,6 @@ export default function TejQuestionBuilderPage() {
         }
       };
 
-      // Logo
       const base64Logo = await resolveLogoBase64(logoUrl);
       if (base64Logo) {
         try {
@@ -309,7 +352,6 @@ export default function TejQuestionBuilderPage() {
         }
       }
 
-      // Header
       doc.setFont("helvetica", "bold");
       doc.setFontSize(16);
       doc.text(toPdfAscii(instituteName.toUpperCase()), pageWidth / 2, y + 5.5, {
@@ -327,7 +369,7 @@ export default function TejQuestionBuilderPage() {
       doc.setFont("helvetica", "bold");
       doc.setFontSize(8.5);
       doc.text(
-        toPdfAscii(`${board}  •  ${stream} Stream  •  ${docType}`).toUpperCase(),
+        toPdfAscii(`${board}  |  ${stream} Stream  |  ${docType}`).toUpperCase(),
         pageWidth / 2,
         y + 15.5,
         { align: "center" }
@@ -338,7 +380,6 @@ export default function TejQuestionBuilderPage() {
       doc.line(margin, y, pageWidth - margin, y);
       y += 4.5;
 
-      // Exam Metadata Box
       doc.setFontSize(9.5);
       doc.setFont("helvetica", "bold");
       doc.text(`Test Title: ${toPdfAscii(testTitle)}`, margin, y);
@@ -373,7 +414,6 @@ export default function TejQuestionBuilderPage() {
       doc.line(margin, y, pageWidth - margin, y);
       y += 4.5;
 
-      // General Instructions
       if (paperData.generalInstructions?.length > 0) {
         doc.setFont("times", "bold");
         doc.setFontSize(9.5);
@@ -394,7 +434,6 @@ export default function TejQuestionBuilderPage() {
         y += 2.5;
       }
 
-      // Sections & Questions
       for (const sec of paperData.sections || []) {
         ensureSpace(22);
 
@@ -416,13 +455,19 @@ export default function TejQuestionBuilderPage() {
 
         doc.setFont("times", "bold");
         doc.setFontSize(9.5);
-        doc.text(toPdfAscii(sec.sectionInstruction), margin, y);
+        const instMaxW =
+          docType === "Question Paper" ? contentWidth - 24 : contentWidth;
+        const instLines = doc.splitTextToSize(
+          toPdfAscii(sec.sectionInstruction),
+          instMaxW
+        );
+        doc.text(instLines, margin, y);
         if (docType === "Question Paper") {
           doc.text(`[${sec.sectionTotalMarks} Marks]`, pageWidth - margin, y, {
             align: "right",
           });
         }
-        y += 5.2;
+        y += instLines.length * 4.2 + 1.5;
 
         for (const q of sec.questions || []) {
           const cleanNo = toPdfAscii(q.qNo).replace(/^Q\.?\s*/i, "Q.");
@@ -431,8 +476,10 @@ export default function TejQuestionBuilderPage() {
             contentWidth - 13
           );
           const sortedOpts = normalizeOptions(q.options);
+          const orLines = q.orOption?.trim()
+            ? doc.splitTextToSize(toPdfAscii(q.orOption), contentWidth - 13)
+            : [];
 
-          // Pre-calculate total height of question + options so it NEVER splits across pages
           let blockHeight = qLines.length * 4.3 + 2;
           if (sortedOpts.length > 0) {
             blockHeight += Math.ceil(sortedOpts.length / 2) * 4.6 + 1;
@@ -440,7 +487,19 @@ export default function TejQuestionBuilderPage() {
           if (q.subQuestions && q.subQuestions.length > 0) {
             blockHeight += q.subQuestions.length * 4.6 + 1;
           }
-          ensureSpace(blockHeight);
+          if (q.caseStudyItems && q.caseStudyItems.length > 0) {
+            for (const item of q.caseStudyItems) {
+              const pLines = doc.splitTextToSize(
+                toPdfAscii(stripLeadingSubIndex(item.prompt)),
+                contentWidth - 10
+              );
+              blockHeight += pLines.length * 4.2 + 10.5;
+            }
+          }
+          if (orLines.length > 0) {
+            blockHeight += orLines.length * 4.3 + 5.5;
+          }
+          ensureSpace(Math.min(blockHeight, pageHeight - 36));
 
           doc.setFont("times", "normal");
           doc.setFontSize(10);
@@ -466,11 +525,12 @@ export default function TejQuestionBuilderPage() {
                 colWidth - 2
               );
               const rowLines = Math.max(leftOpt.length, rightOpt.length);
+              ensureSpace(rowLines * 4.1 + 1);
               doc.text(leftOpt, margin + 7, y);
               if (sortedOpts[i + 1]) {
                 doc.text(rightOpt, margin + 7 + colWidth, y);
               }
-              y += rowLines * 4.1 + 0.6;
+              y += rowLines * 4.1 + 0.8;
             }
             y += 1;
           }
@@ -483,10 +543,65 @@ export default function TejQuestionBuilderPage() {
                 toPdfAscii(sub),
                 contentWidth - 10
               );
+              ensureSpace(subLines.length * 4.1 + 1);
               doc.text(subLines, margin + 7, y);
               y += subLines.length * 4.1 + 0.6;
             }
             y += 1;
+          }
+
+          if (q.caseStudyItems && q.caseStudyItems.length > 0) {
+            const colWidth = (contentWidth - 14) / 2;
+            q.caseStudyItems.forEach((item, idx) => {
+              const label = ROMAN_SUB[idx] || `(${idx + 1})`;
+              const cleanPrompt = stripLeadingSubIndex(item.prompt);
+              const pLines = doc.splitTextToSize(
+                `${label} ${toPdfAscii(cleanPrompt)}`,
+                contentWidth - 10
+              );
+              const opts = normalizeOptions(item.options);
+              ensureSpace(
+                pLines.length * 4.2 + Math.ceil(opts.length / 2) * 4.4 + 2
+              );
+
+              doc.setFont("times", "bold");
+              doc.setFontSize(9.5);
+              doc.text(pLines, margin + 6, y);
+              y += pLines.length * 4.2 + 1;
+
+              doc.setFont("times", "normal");
+              doc.setFontSize(9.5);
+              for (let i = 0; i < opts.length; i += 2) {
+                const leftOpt = doc.splitTextToSize(
+                  toPdfAscii(opts[i] || ""),
+                  colWidth - 2
+                );
+                const rightOpt = doc.splitTextToSize(
+                  toPdfAscii(opts[i + 1] || ""),
+                  colWidth - 2
+                );
+                const rowLines = Math.max(leftOpt.length, rightOpt.length);
+                ensureSpace(rowLines * 4.1 + 1);
+                doc.text(leftOpt, margin + 11, y);
+                if (opts[i + 1]) {
+                  doc.text(rightOpt, margin + 11 + colWidth, y);
+                }
+                y += rowLines * 4.1 + 0.8;
+              }
+              y += 1.2;
+            });
+          }
+
+          if (orLines.length > 0) {
+            ensureSpace(orLines.length * 4.3 + 6);
+            doc.setFont("times", "bold");
+            doc.setFontSize(9);
+            doc.text("OR", pageWidth / 2, y + 1.5, { align: "center" });
+            y += 5;
+            doc.setFont("times", "normal");
+            doc.setFontSize(10);
+            doc.text(orLines, margin + 5, y);
+            y += orLines.length * 4.3 + 1;
           }
 
           y += 1.5;
@@ -494,7 +609,6 @@ export default function TejQuestionBuilderPage() {
         y += 2;
       }
 
-      // Optional Answer Key
       if (includeAnswerKey && paperData.sections?.length > 0) {
         doc.addPage();
         y = 15;
@@ -534,7 +648,6 @@ export default function TejQuestionBuilderPage() {
         }
       }
 
-      // Clean Footer (No URL or Timestamp)
       const totalPages = doc.getNumberOfPages();
       for (let p = 1; p <= totalPages; p++) {
         doc.setPage(p);
@@ -573,7 +686,6 @@ export default function TejQuestionBuilderPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* STRICT PRINT RULES: Removes browser date/time header & localhost URL footer, prevents split questions */}
       <style jsx global>{`
         @page {
           size: A4 portrait;
@@ -620,7 +732,6 @@ export default function TejQuestionBuilderPage() {
         }
       `}</style>
 
-      {/* Top Navigation Bar (Hidden during print) */}
       <header className="no-print bg-slate-900 text-white px-6 py-4 shadow-md flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="bg-amber-500 text-slate-950 p-2 rounded-lg font-bold">
@@ -677,9 +788,7 @@ export default function TejQuestionBuilderPage() {
         )}
       </header>
 
-      {/* Main Workspace */}
       <main className="print-wrapper max-w-[1440px] mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* LEFT SIDEBAR: CONFIGURATION FORM (Hidden during print) */}
         <div className="no-print lg:col-span-4 space-y-5 bg-white p-5 rounded-xl border border-slate-200 shadow-sm h-fit">
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
@@ -713,7 +822,6 @@ export default function TejQuestionBuilderPage() {
             </div>
           </div>
 
-          {/* Institute Logo & Name */}
           <div className="space-y-3 pt-2 border-t border-slate-100">
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
               2. Institute Branding
@@ -769,7 +877,6 @@ export default function TejQuestionBuilderPage() {
             />
           </div>
 
-          {/* Board, Stream & Exam Metadata */}
           <div className="space-y-3 pt-2 border-t border-slate-100">
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
               3. Board & Syllabus Details
@@ -887,7 +994,6 @@ export default function TejQuestionBuilderPage() {
             </div>
           </div>
 
-          {/* Question Format Checkboxes */}
           <div className="space-y-2.5 pt-2 border-t border-slate-100">
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
               4. Select Question Formats
@@ -918,7 +1024,6 @@ export default function TejQuestionBuilderPage() {
             </div>
           </div>
 
-          {/* Difficulty & Answer Key Option */}
           <div className="space-y-3 pt-2 border-t border-slate-100">
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
@@ -971,7 +1076,6 @@ export default function TejQuestionBuilderPage() {
             </div>
           )}
 
-          {/* Generate Button */}
           <button
             type="button"
             onClick={handleGenerate}
@@ -992,7 +1096,6 @@ export default function TejQuestionBuilderPage() {
           </button>
         </div>
 
-        {/* RIGHT PANE: A4 LIVE PAPER PREVIEW */}
         <div className="print-wrapper lg:col-span-8">
           {!paperData && !loading && (
             <div className="no-print h-full min-h-[650px] bg-white rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center p-8 text-center">
@@ -1040,7 +1143,6 @@ export default function TejQuestionBuilderPage() {
                   padding: "13mm 15mm",
                 }}
               >
-                {/* INSTITUTE HEADER */}
                 <div className="border-b-2 border-black pb-2.5 mb-2.5">
                   <div className="flex items-center justify-between gap-4">
                     {logoUrl && (
@@ -1070,7 +1172,6 @@ export default function TejQuestionBuilderPage() {
                     <div className="w-14 shrink-0" />
                   </div>
 
-                  {/* EXAM METADATA GRID */}
                   <div className="mt-2.5 pt-2 border-t border-black grid grid-cols-2 gap-y-1 text-xs font-sans">
                     <div>
                       <span className="font-bold">Test Title:</span> {testTitle}
@@ -1102,7 +1203,6 @@ export default function TejQuestionBuilderPage() {
                   </div>
                 </div>
 
-                {/* GENERAL INSTRUCTIONS */}
                 {paperData.generalInstructions?.length > 0 && (
                   <div className="mb-3.5 text-xs leading-snug">
                     <p className="font-bold underline mb-1">
@@ -1116,7 +1216,6 @@ export default function TejQuestionBuilderPage() {
                   </div>
                 )}
 
-                {/* SECTIONS & QUESTIONS */}
                 <div className="space-y-4">
                   {paperData.sections?.map((sec, sIdx) => (
                     <div key={sIdx}>
@@ -1127,10 +1226,14 @@ export default function TejQuestionBuilderPage() {
                           </h2>
                         </div>
 
-                        <div className="flex justify-between items-baseline text-xs font-bold mb-2">
-                          <span>{formatMathText(sec.sectionInstruction)}</span>
+                        <div className="flex justify-between items-baseline gap-4 text-xs font-bold mb-2">
+                          <span className="flex-1">
+                            {formatMathText(sec.sectionInstruction)}
+                          </span>
                           {docType === "Question Paper" && (
-                            <span>[{sec.sectionTotalMarks} Marks]</span>
+                            <span className="shrink-0">
+                              [{sec.sectionTotalMarks} Marks]
+                            </span>
                           )}
                         </div>
                       </div>
@@ -1155,7 +1258,6 @@ export default function TejQuestionBuilderPage() {
                                 </span>
                               </div>
 
-                              {/* Sorted MCQ Options in 2 Clean Columns */}
                               {sortedOptions.length > 0 && (
                                 <div className="grid grid-cols-2 gap-x-6 gap-y-1 pl-7 mt-1.5 text-xs">
                                   {sortedOptions.map((opt, oIdx) => (
@@ -1164,7 +1266,6 @@ export default function TejQuestionBuilderPage() {
                                 </div>
                               )}
 
-                              {/* Case Study Sub-questions */}
                               {q.subQuestions && q.subQuestions.length > 0 && (
                                 <div className="pl-7 mt-1.5 space-y-1 text-xs">
                                   {q.subQuestions.map((sub, subIdx) => (
@@ -1172,6 +1273,49 @@ export default function TejQuestionBuilderPage() {
                                       {formatMathText(sub)}
                                     </div>
                                   ))}
+                                </div>
+                              )}
+
+                              {q.caseStudyItems &&
+                                q.caseStudyItems.length > 0 && (
+                                  <div className="pl-6 mt-2 space-y-2 text-xs">
+                                    {q.caseStudyItems.map((item, idx) => {
+                                      const opts = normalizeOptions(
+                                        item.options
+                                      );
+                                      return (
+                                        <div
+                                          key={idx}
+                                          className="question-block"
+                                        >
+                                          <div className="font-medium">
+                                            <span className="font-bold mr-1.5">
+                                              {ROMAN_SUB[idx] ||
+                                                `(${idx + 1})`}
+                                            </span>
+                                            {formatMathText(
+                                              stripLeadingSubIndex(item.prompt)
+                                            )}
+                                          </div>
+                                          <div className="grid grid-cols-2 gap-x-6 gap-y-0.5 pl-5 mt-1">
+                                            {opts.map((opt, oIdx) => (
+                                              <div key={oIdx}>{opt}</div>
+                                            ))}
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+
+                              {q.orOption && q.orOption.trim() && (
+                                <div className="mt-1.5 pl-7">
+                                  <div className="text-center text-[11px] font-bold tracking-widest my-0.5">
+                                    OR
+                                  </div>
+                                  <div className="text-[13px]">
+                                    {formatMathText(q.orOption)}
+                                  </div>
                                 </div>
                               )}
                             </div>
@@ -1182,7 +1326,6 @@ export default function TejQuestionBuilderPage() {
                   ))}
                 </div>
 
-                {/* OPTIONAL ANSWER KEY */}
                 {includeAnswerKey && (
                   <div className="answer-key-block mt-8 pt-4 border-t-2 border-dashed border-black">
                     <h3 className="text-center text-sm font-bold uppercase tracking-wider mb-3">
