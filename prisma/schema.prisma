@@ -38,6 +38,25 @@ model StudentProfile {
   studentCode        String?             @unique
   dateOfBirth        DateTime?
   gender             String?
+  bloodGroup         String?
+  alternateMobile    String?
+  address            String?
+  state              String?
+  pincode            String?
+  board              String?
+  stream             String?
+  schoolName         String?
+  medium             String?
+  previousScore      String?
+  fatherName         String?
+  fatherMobile       String?
+  fatherOccupation   String?
+  motherName         String?
+  motherMobile       String?
+  guardianName       String?
+  guardianRelation   String?
+  guardianMobile     String?
+  parentEmail        String?
   centreId           String?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
