@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   FileText,
   Download,
@@ -46,8 +46,100 @@ interface GeneratedPaper {
   sections: SectionItem[];
 }
 
+type BoardOption =
+  | "CBSE Board"
+  | "Maharashtra State Board (HSC)"
+  | "Maharashtra State Board (SSC)";
+
+type PatternPreset = {
+  id: string;
+  label: string;
+  board: BoardOption;
+  stream: string;
+  subject: string;
+  totalMarks: number;
+  duration: string;
+  formats: string[];
+  blueprint: string;
+};
+
+const PATTERN_PRESETS: PatternPreset[] = [
+  {
+    id: "cbse-pcmb-70",
+    label: "CBSE XII Phy / Chem / Bio (70M)",
+    board: "CBSE Board",
+    stream: "Science",
+    subject: "Physics",
+    totalMarks: 70,
+    duration: "3 Hours",
+    formats: ["MCQ", "Assertion-Reason", "SA-I", "SA-II", "Case-Study", "Long-Answer"],
+    blueprint:
+      "Latest CBSE Class 12 70M pattern: Sec A 16x1M (12 MCQ + 4 Assertion-Reason), Sec B 5x2M (internal choice in 1), Sec C 7x3M (internal choice in 1), Sec D 2x4M Case-Study (each with 4x1M MCQs), Sec E 3x5M (internal choice in all 3). No overall choice.",
+  },
+  {
+    id: "cbse-maths-80",
+    label: "CBSE XII Maths (80M)",
+    board: "CBSE Board",
+    stream: "Science",
+    subject: "Mathematics",
+    totalMarks: 80,
+    duration: "3 Hours",
+    formats: ["MCQ", "Assertion-Reason", "SA-I", "SA-II", "Long-Answer", "Case-Study"],
+    blueprint:
+      "Latest CBSE Class 12 Maths 80M pattern: Sec A 20x1M (18 MCQ + 2 Assertion-Reason), Sec B 5x2M, Sec C 6x3M, Sec D 4x5M, Sec E 3x4M Case-Study.",
+  },
+  {
+    id: "hsc-pcb-70",
+    label: "HSC XII Phy / Chem / Bio (70M)",
+    board: "Maharashtra State Board (HSC)",
+    stream: "Science",
+    subject: "Physics",
+    totalMarks: 70,
+    duration: "3 Hours",
+    formats: ["MCQ", "VSA", "SA-I", "SA-II", "Long-Answer"],
+    blueprint:
+      "Latest Maharashtra HSC 70M pattern: Sec A Q1 (10x1M MCQ) + Q2 (8x1M VSA), Sec B attempt any 8 of 12 (2M each = 16M), Sec C attempt any 8 of 12 (3M each = 24M), Sec D attempt any 3 of 5 (4M each = 12M). Include numericals per board weightage.",
+  },
+  {
+    id: "hsc-maths-80",
+    label: "HSC XII Maths (80M)",
+    board: "Maharashtra State Board (HSC)",
+    stream: "Science",
+    subject: "Mathematics",
+    totalMarks: 80,
+    duration: "3 Hours",
+    formats: ["MCQ", "VSA", "SA-I", "SA-II", "Long-Answer"],
+    blueprint:
+      "Latest Maharashtra HSC Mathematics 80M pattern: Sec A Q1 (8x2M MCQ = 16M) + Q2 (4x1M VSA = 4M), Sec B attempt any 8 of 12 (2M each = 16M), Sec C attempt any 8 of 12 (3M each = 24M), Sec D attempt any 5 of 8 (4M each = 20M).",
+  },
+  {
+    id: "class10-cbse-80",
+    label: "CBSE Class 10 Sci / Maths (80M)",
+    board: "CBSE Board",
+    stream: "Class 10",
+    subject: "Science",
+    totalMarks: 80,
+    duration: "3 Hours",
+    formats: ["MCQ", "Assertion-Reason", "SA-I", "SA-II", "Long-Answer", "Case-Study"],
+    blueprint:
+      "Latest CBSE Class 10 80M competency pattern: 50% competency/application items, Sec A 20x1M (16 MCQ + 4 Assertion-Reason), Sec B 6x2M, Sec C 7x3M, Sec D 3x5M, Sec E 3x4M Case-Study.",
+  },
+  {
+    id: "class10-ssc-40",
+    label: "Maharashtra SSC Sci / Maths (40M)",
+    board: "Maharashtra State Board (SSC)",
+    stream: "Class 10",
+    subject: "Science",
+    totalMarks: 40,
+    duration: "2 Hours",
+    formats: ["MCQ", "VSA", "SA-I", "SA-II", "Long-Answer"],
+    blueprint:
+      "Latest Maharashtra SSC 40M pattern: Q1(A) 5x1M MCQ, Q1(B) 5x1M objective/VSA, Q2(A) scientific reasons/activities (attempt 2 of 3, 2M each), Q2(B) attempt 3 of 5 (2M each), Q3 attempt 5 of 8 (3M each), Q4 attempt 1 of 2 (5M).",
+  },
+];
+
 const QUESTION_FORMATS = [
-  { id: "MCQ", label: "MCQ (Multiple Choice - 1M)" },
+  { id: "MCQ", label: "MCQ (Multiple Choice - 1M / 2M)" },
   { id: "Assertion-Reason", label: "Assertion & Reason (1M)" },
   { id: "VSA", label: "VSA (Very Short Answer - 1M)" },
   { id: "SA-I", label: "Short Answer - I (2 Marks)" },
@@ -193,6 +285,36 @@ function toPdfAscii(str: string): string {
     .replace(/[^\x20-\x7E]/g, "");
 }
 
+function getLatestBlueprint(
+  board: BoardOption,
+  stream: string,
+  subject: string,
+  totalMarks: number
+): string {
+  const sub = subject.trim().toLowerCase();
+  const isMaths = sub.includes("math");
+
+  if (board === "Maharashtra State Board (HSC)") {
+    if (isMaths) {
+      return `Follow latest Maharashtra HSC Class 12 Mathematics (${totalMarks}M) blueprint: Sec A Q1 MCQ (2M each) + Q2 VSA (1M each), Sec B attempt-any (2M each), Sec C attempt-any (3M each), Sec D attempt-any theorems/long problems (4M each). Scale section counts cleanly to ${totalMarks}M.`;
+    }
+    return `Follow latest Maharashtra HSC Science (${totalMarks}M) blueprint: Sec A Q1 MCQ (1M each) + Q2 VSA (1M each), Sec B attempt-any (2M each), Sec C attempt-any (3M each), Sec D attempt-any (4M each). Balance definitions, laws, diagrams, and numericals cleanly to ${totalMarks}M.`;
+  }
+
+  if (board === "Maharashtra State Board (SSC)" || stream === "Class 10") {
+    if (board === "Maharashtra State Board (SSC)") {
+      return `Follow latest Maharashtra SSC Class 10 (${totalMarks}M) activity-sheet pattern: Q1(A) MCQ, Q1(B) 1M objective/VSA, Q2 scientific reasons/activities/short notes (2M each), Q3 application/diagram/numerical questions (3M each), Q4 analytical/paragraph-based (5M). Scale cleanly to ${totalMarks}M.`;
+    }
+    return `Follow latest CBSE Class 10 (${totalMarks}M) competency pattern (~50% competency/application): Sec A MCQ + Assertion-Reason (1M), Sec B VSA/SA-I (2M), Sec C SA-II (3M), Sec D Long Answer (5M), Sec E Case-Study (4x1M MCQs). Scale cleanly to ${totalMarks}M.`;
+  }
+
+  if (isMaths) {
+    return `Follow latest CBSE Class 12 Mathematics (${totalMarks}M) blueprint: Sec A MCQ + Assertion-Reason (1M), Sec B 2M, Sec C 3M, Sec D 5M, Sec E 4M Case-Study. No overall choice; internal choices in selected questions only. Scale cleanly to ${totalMarks}M.`;
+  }
+
+  return `Follow latest CBSE Class 12 Science (${totalMarks}M) blueprint: Sec A MCQ + Assertion-Reason (1M), Sec B 2M, Sec C 3M, Sec D 4M Case-Study (4x1M MCQs), Sec E 5M. No overall choice; internal choices in selected questions only. Scale cleanly to ${totalMarks}M.`;
+}
+
 async function resolveLogoBase64(url: string): Promise<string | null> {
   if (!url) return null;
   if (url.startsWith("data:image/")) return url;
@@ -215,14 +337,15 @@ async function resolveLogoBase64(url: string): Promise<string | null> {
 export default function TejQuestionBuilderPage() {
   const [instituteName, setInstituteName] = useState("TEJ INSTITUTE");
   const [instituteSubtext, setInstituteSubtext] = useState(
-    "Focused Learning. Strong Foundations. | XI • XII (Science & Commerce) • JEE • NEET • MHT-CET"
+    "Focused Learning. Strong Foundations. | X • XI • XII (Science) • JEE • NEET • MHT-CET"
   );
   const [logoUrl, setLogoUrl] = useState<string>("/icons/icon-192.png");
 
   const [docType, setDocType] = useState<"Question Paper" | "Question Bank">(
     "Question Paper"
   );
-  const [board, setBoard] = useState("CBSE Board");
+  const [activePresetId, setActivePresetId] = useState<string>("cbse-pcmb-70");
+  const [board, setBoard] = useState<BoardOption>("CBSE Board");
   const [stream, setStream] = useState("Science");
   const [subject, setSubject] = useState("Physics");
   const [chapters, setChapters] = useState(
@@ -251,6 +374,31 @@ export default function TejQuestionBuilderPage() {
   const [paperData, setPaperData] = useState<GeneratedPaper | null>(null);
   const [includeAnswerKey, setIncludeAnswerKey] = useState(false);
   const [editMode, setEditMode] = useState(false);
+
+  const activeBlueprint = useMemo(() => {
+    const preset = PATTERN_PRESETS.find((p) => p.id === activePresetId);
+    if (
+      preset &&
+      preset.board === board &&
+      preset.stream === stream &&
+      preset.totalMarks === totalMarks &&
+      preset.subject.toLowerCase() === subject.trim().toLowerCase()
+    ) {
+      return preset.blueprint;
+    }
+    return getLatestBlueprint(board, stream, subject, totalMarks);
+  }, [activePresetId, board, stream, subject, totalMarks]);
+
+  const applyPreset = (preset: PatternPreset) => {
+    setActivePresetId(preset.id);
+    setBoard(preset.board);
+    setStream(preset.stream);
+    setSubject(preset.subject);
+    setTotalMarks(preset.totalMarks);
+    setDuration(preset.duration);
+    setSelectedFormats(preset.formats);
+    setError(null);
+  };
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -287,6 +435,13 @@ export default function TejQuestionBuilderPage() {
     setLoading(true);
     setError(null);
 
+    const mergedInstructions = [
+      activeBlueprint,
+      customInstructions.trim(),
+    ]
+      .filter(Boolean)
+      .join(" ");
+
     try {
       const res = await fetch("/api/generate-paper", {
         method: "POST",
@@ -302,7 +457,7 @@ export default function TejQuestionBuilderPage() {
           duration,
           selectedFormats,
           difficulty,
-          customInstructions,
+          customInstructions: mergedInstructions,
         }),
       });
 
@@ -360,7 +515,7 @@ export default function TejQuestionBuilderPage() {
 
       if (instituteSubtext) {
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(8);
+        doc.setFontSize(7.8);
         doc.text(toPdfAscii(instituteSubtext), pageWidth / 2, y + 10.5, {
           align: "center",
         });
@@ -369,16 +524,18 @@ export default function TejQuestionBuilderPage() {
       doc.setFont("helvetica", "bold");
       doc.setFontSize(8.5);
       doc.text(
-        toPdfAscii(`${board}  |  ${stream} Stream  |  ${docType}`).toUpperCase(),
+        toPdfAscii(`${board}  |  ${stream}  |  ${docType}`).toUpperCase(),
         pageWidth / 2,
         y + 15.5,
         { align: "center" }
       );
 
-      y += 19;
-      doc.setLineWidth(0.5);
+      y += 18.5;
+      doc.setLineWidth(0.6);
       doc.line(margin, y, pageWidth - margin, y);
-      y += 4.5;
+      doc.setLineWidth(0.2);
+      doc.line(margin, y + 1, pageWidth - margin, y + 1);
+      y += 5;
 
       doc.setFontSize(9.5);
       doc.setFont("helvetica", "bold");
@@ -408,11 +565,11 @@ export default function TejQuestionBuilderPage() {
         contentWidth
       );
       doc.text(chapterLines, margin, y);
-      y += chapterLines.length * 4.2 + 1;
+      y += chapterLines.length * 4.2 + 1.5;
 
-      doc.setLineWidth(0.6);
+      doc.setLineWidth(0.5);
       doc.line(margin, y, pageWidth - margin, y);
-      y += 4.5;
+      y += 4.8;
 
       if (paperData.generalInstructions?.length > 0) {
         doc.setFont("times", "bold");
@@ -437,26 +594,26 @@ export default function TejQuestionBuilderPage() {
       for (const sec of paperData.sections || []) {
         ensureSpace(22);
 
-        doc.setFillColor(238, 238, 238);
-        doc.rect(margin, y - 3.5, contentWidth, 6.2, "F");
-        doc.setLineWidth(0.3);
+        doc.setFillColor(242, 244, 247);
+        doc.rect(margin, y - 3.5, contentWidth, 6.4, "F");
+        doc.setLineWidth(0.35);
         doc.line(margin, y - 3.5, pageWidth - margin, y - 3.5);
-        doc.line(margin, y + 2.7, pageWidth - margin, y + 2.7);
+        doc.line(margin, y + 2.9, pageWidth - margin, y + 2.9);
 
         doc.setFont("times", "bold");
         doc.setFontSize(10);
         doc.text(
           toPdfAscii(`${sec.sectionName}: ${sec.sectionTitle}`).toUpperCase(),
           pageWidth / 2,
-          y + 0.7,
+          y + 0.8,
           { align: "center" }
         );
-        y += 7;
+        y += 7.2;
 
         doc.setFont("times", "bold");
         doc.setFontSize(9.5);
         const instMaxW =
-          docType === "Question Paper" ? contentWidth - 24 : contentWidth;
+          docType === "Question Paper" ? contentWidth - 26 : contentWidth;
         const instLines = doc.splitTextToSize(
           toPdfAscii(sec.sectionInstruction),
           instMaxW
@@ -467,25 +624,25 @@ export default function TejQuestionBuilderPage() {
             align: "right",
           });
         }
-        y += instLines.length * 4.2 + 1.5;
+        y += instLines.length * 4.2 + 2;
 
         for (const q of sec.questions || []) {
           const cleanNo = toPdfAscii(q.qNo).replace(/^Q\.?\s*/i, "Q.");
           const qLines = doc.splitTextToSize(
             `${cleanNo}  ${toPdfAscii(q.questionText)}`,
-            contentWidth - 13
+            contentWidth - 15
           );
           const sortedOpts = normalizeOptions(q.options);
           const orLines = q.orOption?.trim()
-            ? doc.splitTextToSize(toPdfAscii(q.orOption), contentWidth - 13)
+            ? doc.splitTextToSize(toPdfAscii(q.orOption), contentWidth - 15)
             : [];
 
-          let blockHeight = qLines.length * 4.3 + 2;
+          let blockHeight = qLines.length * 4.4 + 2.2;
           if (sortedOpts.length > 0) {
-            blockHeight += Math.ceil(sortedOpts.length / 2) * 4.6 + 1;
+            blockHeight += Math.ceil(sortedOpts.length / 2) * 4.7 + 1;
           }
           if (q.subQuestions && q.subQuestions.length > 0) {
-            blockHeight += q.subQuestions.length * 4.6 + 1;
+            blockHeight += q.subQuestions.length * 4.7 + 1;
           }
           if (q.caseStudyItems && q.caseStudyItems.length > 0) {
             for (const item of q.caseStudyItems) {
@@ -497,23 +654,23 @@ export default function TejQuestionBuilderPage() {
             }
           }
           if (orLines.length > 0) {
-            blockHeight += orLines.length * 4.3 + 5.5;
+            blockHeight += orLines.length * 4.4 + 5.5;
           }
           ensureSpace(Math.min(blockHeight, pageHeight - 36));
 
           doc.setFont("times", "normal");
-          doc.setFontSize(10);
+          doc.setFontSize(10.2);
           doc.text(qLines, margin, y);
 
           doc.setFont("times", "bold");
           doc.setFontSize(9.5);
-          doc.text(`(${q.marks})`, pageWidth - margin, y, { align: "right" });
+          doc.text(`[${q.marks}]`, pageWidth - margin, y, { align: "right" });
 
-          y += qLines.length * 4.3 + 1;
+          y += qLines.length * 4.4 + 1;
 
           if (sortedOpts.length > 0) {
             doc.setFont("times", "normal");
-            doc.setFontSize(9.5);
+            doc.setFontSize(9.6);
             const colWidth = (contentWidth - 10) / 2;
             for (let i = 0; i < sortedOpts.length; i += 2) {
               const leftOpt = doc.splitTextToSize(
@@ -537,7 +694,7 @@ export default function TejQuestionBuilderPage() {
 
           if (q.subQuestions && q.subQuestions.length > 0) {
             doc.setFont("times", "normal");
-            doc.setFontSize(9.5);
+            doc.setFontSize(9.6);
             for (const sub of q.subQuestions) {
               const subLines = doc.splitTextToSize(
                 toPdfAscii(sub),
@@ -565,7 +722,7 @@ export default function TejQuestionBuilderPage() {
               );
 
               doc.setFont("times", "bold");
-              doc.setFontSize(9.5);
+              doc.setFontSize(9.6);
               doc.text(pLines, margin + 6, y);
               y += pLines.length * 4.2 + 1;
 
@@ -593,20 +750,20 @@ export default function TejQuestionBuilderPage() {
           }
 
           if (orLines.length > 0) {
-            ensureSpace(orLines.length * 4.3 + 6);
+            ensureSpace(orLines.length * 4.4 + 6);
             doc.setFont("times", "bold");
             doc.setFontSize(9);
             doc.text("OR", pageWidth / 2, y + 1.5, { align: "center" });
             y += 5;
             doc.setFont("times", "normal");
-            doc.setFontSize(10);
+            doc.setFontSize(10.2);
             doc.text(orLines, margin + 5, y);
-            y += orLines.length * 4.3 + 1;
+            y += orLines.length * 4.4 + 1;
           }
 
-          y += 1.5;
+          y += 1.8;
         }
-        y += 2;
+        y += 2.2;
       }
 
       if (includeAnswerKey && paperData.sections?.length > 0) {
@@ -678,7 +835,7 @@ export default function TejQuestionBuilderPage() {
       doc.save(fileName);
     } catch (err) {
       console.error("PDF generation failed:", err);
-      setError("PDF export failed. Use the Print button to Save as PDF.");
+      setError("PDF export failed. Use Clean Print to Save as PDF.");
     } finally {
       setDownloadingPdf(false);
     }
@@ -732,26 +889,26 @@ export default function TejQuestionBuilderPage() {
         }
       `}</style>
 
-      <header className="no-print bg-slate-900 text-white px-6 py-4 shadow-md flex flex-wrap items-center justify-between gap-4">
+      <header className="no-print bg-slate-900 text-white px-4 sm:px-6 py-4 shadow-md flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="bg-amber-500 text-slate-950 p-2 rounded-lg font-bold">
-            <FileText className="w-6 h-6" />
+            <FileText className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
           <div>
-            <h1 className="text-lg font-bold tracking-wide">
-              TEJ INSTITUTE — AI Theory Paper & Question Bank Studio
+            <h1 className="text-base sm:text-lg font-bold tracking-wide">
+              TEJ INSTITUTE — Theory Paper &amp; Question Bank Studio
             </h1>
             <p className="text-xs text-slate-400">
-              CBSE & Maharashtra HSC Board Automated Assessment Generator
+              CBSE, Maharashtra HSC &amp; Class 10 Science Assessment Builder
             </p>
           </div>
         </div>
 
         {paperData && (
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setEditMode(!editMode)}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border transition ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium border transition ${
                 editMode
                   ? "bg-amber-500 text-slate-950 border-amber-500"
                   : "bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700"
@@ -766,7 +923,7 @@ export default function TejQuestionBuilderPage() {
                 setEditMode(false);
                 setTimeout(() => window.print(), 100);
               }}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition"
             >
               <Printer className="w-4 h-4" />
               Clean Print
@@ -775,7 +932,7 @@ export default function TejQuestionBuilderPage() {
             <button
               onClick={handleDownloadPDF}
               disabled={downloadingPdf}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-emerald-500 hover:bg-emerald-600 text-slate-950 transition shadow-sm disabled:opacity-60"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-500 hover:bg-emerald-600 text-slate-950 transition shadow-sm disabled:opacity-60"
             >
               {downloadingPdf ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -792,7 +949,7 @@ export default function TejQuestionBuilderPage() {
         <div className="no-print lg:col-span-4 space-y-5 bg-white p-5 rounded-xl border border-slate-200 shadow-sm h-fit">
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-              1. Select Output Mode
+              1. Output Mode
             </label>
             <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-lg">
               <button
@@ -822,9 +979,34 @@ export default function TejQuestionBuilderPage() {
             </div>
           </div>
 
+          <div className="space-y-2 pt-2 border-t border-slate-100">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+              2. Latest Exam Pattern Presets
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {PATTERN_PRESETS.map((preset) => {
+                const selected = activePresetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => applyPreset(preset)}
+                    className={`px-2.5 py-2 rounded-lg border text-left text-xs font-semibold transition ${
+                      selected
+                        ? "bg-slate-900 text-white border-slate-900"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="space-y-3 pt-2 border-t border-slate-100">
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-              2. Institute Branding
+              3. Institute Branding
             </label>
             <div className="flex items-center gap-3">
               <div className="w-14 h-14 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
@@ -866,20 +1048,20 @@ export default function TejQuestionBuilderPage() {
               value={instituteName}
               onChange={(e) => setInstituteName(e.target.value)}
               placeholder="Institute Name"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 outline-none font-semibold"
+              className="w-full px-3 py-2 text-base sm:text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 outline-none font-semibold"
             />
             <input
               type="text"
               value={instituteSubtext}
               onChange={(e) => setInstituteSubtext(e.target.value)}
-              placeholder="Subtitle / Branches / Tagline"
-              className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 outline-none"
+              placeholder="Subtitle / Tagline"
+              className="w-full px-3 py-1.5 text-base sm:text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 outline-none"
             />
           </div>
 
           <div className="space-y-3 pt-2 border-t border-slate-100">
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-              3. Board & Syllabus Details
+              4. Board &amp; Syllabus Details
             </label>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -889,27 +1071,29 @@ export default function TejQuestionBuilderPage() {
                 </label>
                 <select
                   value={board}
-                  onChange={(e) => setBoard(e.target.value)}
-                  className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white font-medium"
+                  onChange={(e) => setBoard(e.target.value as BoardOption)}
+                  className="w-full px-2.5 py-2 text-base sm:text-xs border border-slate-300 rounded-lg bg-white font-medium"
                 >
+                  <option value="CBSE Board">CBSE Board</option>
                   <option value="Maharashtra State Board (HSC)">
                     Maharashtra HSC Board
                   </option>
-                  <option value="CBSE Board">CBSE Board</option>
+                  <option value="Maharashtra State Board (SSC)">
+                    Maharashtra SSC (Class 10)
+                  </option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Stream
+                  Track
                 </label>
                 <select
                   value={stream}
                   onChange={(e) => setStream(e.target.value)}
-                  className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white font-medium"
+                  className="w-full px-2.5 py-2 text-base sm:text-xs border border-slate-300 rounded-lg bg-white font-medium"
                 >
                   <option value="Science">Science (XI / XII)</option>
-                  <option value="Commerce">Commerce (XI / XII)</option>
                   <option value="Class 10">Class 10 (SSC / CBSE)</option>
                 </select>
               </div>
@@ -924,8 +1108,8 @@ export default function TejQuestionBuilderPage() {
                   type="text"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  placeholder="e.g., Physics, Chemistry"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  placeholder="Physics, Chemistry, Maths, Biology"
+                  className="w-full px-3 py-2 text-base sm:text-sm border border-slate-300 rounded-lg"
                 />
               </div>
 
@@ -938,7 +1122,7 @@ export default function TejQuestionBuilderPage() {
                   value={testTitle}
                   onChange={(e) => setTestTitle(e.target.value)}
                   placeholder="e.g., R2-01 / PRELIM - I"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  className="w-full px-3 py-2 text-base sm:text-sm border border-slate-300 rounded-lg"
                 />
               </div>
             </div>
@@ -952,7 +1136,7 @@ export default function TejQuestionBuilderPage() {
                 value={chapters}
                 onChange={(e) => setChapters(e.target.value)}
                 placeholder="Enter single or multiple chapters..."
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="w-full px-3 py-2 text-base sm:text-sm border border-slate-300 rounded-lg"
               />
             </div>
 
@@ -965,7 +1149,7 @@ export default function TejQuestionBuilderPage() {
                   type="date"
                   value={examDate}
                   onChange={(e) => setExamDate(e.target.value)}
-                  className="w-full px-2 py-2 text-xs border border-slate-300 rounded-lg"
+                  className="w-full px-2 py-2 text-base sm:text-xs border border-slate-300 rounded-lg"
                 />
               </div>
               <div>
@@ -976,7 +1160,7 @@ export default function TejQuestionBuilderPage() {
                   type="number"
                   value={totalMarks}
                   onChange={(e) => setTotalMarks(Number(e.target.value))}
-                  className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
+                  className="w-full px-2.5 py-2 text-base sm:text-sm border border-slate-300 rounded-lg font-semibold"
                 />
               </div>
               <div>
@@ -988,15 +1172,20 @@ export default function TejQuestionBuilderPage() {
                   value={duration}
                   onChange={(e) => setDuration(e.target.value)}
                   placeholder="3 Hours"
-                  className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg"
+                  className="w-full px-2.5 py-2 text-base sm:text-xs border border-slate-300 rounded-lg"
                 />
               </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[11px] leading-relaxed text-slate-600">
+              <span className="font-bold text-slate-800">Active blueprint: </span>
+              {activeBlueprint}
             </div>
           </div>
 
           <div className="space-y-2.5 pt-2 border-t border-slate-100">
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-              4. Select Question Formats
+              5. Question Formats
             </label>
             <div className="space-y-1.5">
               {QUESTION_FORMATS.map((fmt) => {
@@ -1032,16 +1221,16 @@ export default function TejQuestionBuilderPage() {
               <select
                 value={difficulty}
                 onChange={(e) => setDifficulty(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                className="w-full px-3 py-2 text-base sm:text-xs border border-slate-300 rounded-lg bg-white"
               >
                 <option value="Board Standard (Moderate)">
                   Board Standard (PYQ + Textbook Focus)
                 </option>
                 <option value="High-Scoring / Competency Based">
-                  Competency & Application Based
+                  Competency &amp; Application Based
                 </option>
                 <option value="Hard / Numerical Heavy">
-                  Challenging (Numerical & Derivation Heavy)
+                  Challenging (Numerical &amp; Derivation Heavy)
                 </option>
               </select>
             </div>
@@ -1051,7 +1240,7 @@ export default function TejQuestionBuilderPage() {
               value={customInstructions}
               onChange={(e) => setCustomInstructions(e.target.value)}
               placeholder="Optional: e.g., Include 2 numericals in Section C"
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
+              className="w-full px-3 py-2 text-base sm:text-xs border border-slate-300 rounded-lg"
             />
 
             <button
@@ -1085,7 +1274,7 @@ export default function TejQuestionBuilderPage() {
             {loading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Generating {board.includes("HSC") ? "HSC" : "CBSE"} {docType}...
+                Generating {board.includes("HSC") ? "HSC" : board.includes("SSC") ? "SSC" : "CBSE"} {docType}...
               </>
             ) : (
               <>
@@ -1098,7 +1287,7 @@ export default function TejQuestionBuilderPage() {
 
         <div className="print-wrapper lg:col-span-8">
           {!paperData && !loading && (
-            <div className="no-print h-full min-h-[650px] bg-white rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center p-8 text-center">
+            <div className="no-print h-full min-h-[520px] bg-white rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center p-8 text-center">
               <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
                 <FileText className="w-8 h-8 text-slate-400" />
               </div>
@@ -1106,18 +1295,17 @@ export default function TejQuestionBuilderPage() {
                 Ready to Build Your {docType}
               </h2>
               <p className="text-sm text-slate-500 max-w-md mt-1">
-                Configure your board pattern, subject, chapters, marks, and
-                question formats on the left, then click{" "}
+                Pick a board preset on the left, set your chapters, and click{" "}
                 <span className="font-semibold text-slate-800">
                   Generate {docType}
                 </span>{" "}
-                to preview, print cleanly, or download as an A4 PDF.
+                for an A4 exam-ready sheet.
               </p>
             </div>
           )}
 
           {loading && (
-            <div className="no-print h-full min-h-[650px] bg-white rounded-xl border border-slate-200 flex flex-col items-center justify-center p-8 text-center">
+            <div className="no-print h-full min-h-[520px] bg-white rounded-xl border border-slate-200 flex flex-col items-center justify-center p-8 text-center">
               <Loader2 className="w-10 h-10 text-slate-900 animate-spin mb-4" />
               <h3 className="text-base font-bold text-slate-800">
                 Drafting {subject} {docType} ({board})...
@@ -1143,7 +1331,7 @@ export default function TejQuestionBuilderPage() {
                   padding: "13mm 15mm",
                 }}
               >
-                <div className="border-b-2 border-black pb-2.5 mb-2.5">
+                <div className="border-b-[3px] border-double border-black pb-3 mb-3">
                   <div className="flex items-center justify-between gap-4">
                     {logoUrl && (
                       <img
@@ -1157,7 +1345,7 @@ export default function TejQuestionBuilderPage() {
                       />
                     )}
                     <div className="flex-1 text-center">
-                      <h1 className="text-2xl font-extrabold tracking-wide uppercase leading-tight">
+                      <h1 className="text-2xl font-extrabold tracking-wider uppercase leading-tight">
                         {instituteName}
                       </h1>
                       {instituteSubtext && (
@@ -1165,47 +1353,58 @@ export default function TejQuestionBuilderPage() {
                           {instituteSubtext}
                         </p>
                       )}
-                      <div className="mt-1.5 inline-block px-3 py-0.5 border border-black text-[11px] font-sans font-bold uppercase tracking-wider">
-                        {board} • {stream} Stream • {docType}
+                      <div className="mt-1.5 inline-block px-3.5 py-0.5 border border-black text-[10.5px] font-sans font-bold uppercase tracking-widest">
+                        {board} • {stream} • {docType}
                       </div>
                     </div>
                     <div className="w-14 shrink-0" />
                   </div>
 
-                  <div className="mt-2.5 pt-2 border-t border-black grid grid-cols-2 gap-y-1 text-xs font-sans">
-                    <div>
-                      <span className="font-bold">Test Title:</span> {testTitle}
-                    </div>
-                    <div className="text-right">
-                      <span className="font-bold">Date:</span>{" "}
-                      {formatDisplayDate(examDate)}
-                    </div>
-                    <div>
-                      <span className="font-bold">Subject:</span> {subject}
-                    </div>
-                    <div className="text-right">
-                      {docType === "Question Paper" ? (
-                        <>
-                          <span className="font-bold">Max. Marks:</span>{" "}
-                          {totalMarks} &nbsp;|&nbsp;{" "}
-                          <span className="font-bold">Time:</span> {duration}
-                        </>
-                      ) : (
-                        <>
-                          <span className="font-bold">Format:</span> Chapter-Wise
-                          Question Bank
-                        </>
-                      )}
-                    </div>
-                    <div className="col-span-2">
-                      <span className="font-bold">Chapter(s):</span> {chapters}
-                    </div>
-                  </div>
+                  <table className="mt-3 w-full border-collapse border border-black text-xs font-sans">
+                    <tbody>
+                      <tr className="border-b border-black">
+                        <td className="px-2.5 py-1.5 border-r border-black w-1/2">
+                          <span className="font-bold">Test Title:</span>{" "}
+                          {testTitle}
+                        </td>
+                        <td className="px-2.5 py-1.5 w-1/2">
+                          <span className="font-bold">Date:</span>{" "}
+                          {formatDisplayDate(examDate)}
+                        </td>
+                      </tr>
+                      <tr className="border-b border-black">
+                        <td className="px-2.5 py-1.5 border-r border-black">
+                          <span className="font-bold">Subject:</span> {subject}
+                        </td>
+                        <td className="px-2.5 py-1.5">
+                          {docType === "Question Paper" ? (
+                            <>
+                              <span className="font-bold">Max. Marks:</span>{" "}
+                              {totalMarks} &nbsp;|&nbsp;{" "}
+                              <span className="font-bold">Time:</span>{" "}
+                              {duration}
+                            </>
+                          ) : (
+                            <>
+                              <span className="font-bold">Format:</span>{" "}
+                              Chapter-Wise Question Bank
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td colSpan={2} className="px-2.5 py-1.5">
+                          <span className="font-bold">Chapter(s):</span>{" "}
+                          {chapters}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
 
                 {paperData.generalInstructions?.length > 0 && (
-                  <div className="mb-3.5 text-xs leading-snug">
-                    <p className="font-bold underline mb-1">
+                  <div className="mb-4 text-xs leading-relaxed border-b border-gray-400 pb-2.5">
+                    <p className="font-bold uppercase tracking-wide text-[11px] mb-1">
                       General Instructions:
                     </p>
                     <ol className="list-decimal list-inside space-y-0.5">
@@ -1216,7 +1415,7 @@ export default function TejQuestionBuilderPage() {
                   </div>
                 )}
 
-                <div className="space-y-4">
+                <div className="space-y-5">
                   {paperData.sections?.map((sec, sIdx) => (
                     <div key={sIdx}>
                       <div className="section-header-block">
@@ -1226,7 +1425,7 @@ export default function TejQuestionBuilderPage() {
                           </h2>
                         </div>
 
-                        <div className="flex justify-between items-baseline gap-4 text-xs font-bold mb-2">
+                        <div className="flex justify-between items-baseline gap-4 text-xs font-bold mb-2.5">
                           <span className="flex-1">
                             {formatMathText(sec.sectionInstruction)}
                           </span>
@@ -1238,7 +1437,7 @@ export default function TejQuestionBuilderPage() {
                         </div>
                       </div>
 
-                      <div className="space-y-2.5 text-[13px] leading-snug">
+                      <div className="space-y-3 text-[13.5px] leading-relaxed">
                         {sec.questions?.map((q, qIdx) => {
                           const sortedOptions = normalizeOptions(q.options);
                           return (
@@ -1246,20 +1445,20 @@ export default function TejQuestionBuilderPage() {
                               key={qIdx}
                               className="question-block pl-0.5 pb-0.5"
                             >
-                              <div className="flex justify-between items-start gap-3">
+                              <div className="flex justify-between items-start gap-4">
                                 <div className="flex-1">
                                   <span className="font-bold mr-2">
                                     {q.qNo}
                                   </span>
                                   <span>{formatMathText(q.questionText)}</span>
                                 </div>
-                                <span className="font-bold text-xs shrink-0">
-                                  ({q.marks})
+                                <span className="font-bold text-xs shrink-0 tabular-nums">
+                                  [{q.marks}]
                                 </span>
                               </div>
 
                               {sortedOptions.length > 0 && (
-                                <div className="grid grid-cols-2 gap-x-6 gap-y-1 pl-7 mt-1.5 text-xs">
+                                <div className="grid grid-cols-2 gap-x-6 gap-y-1 pl-7 mt-1.5 text-[12.5px]">
                                   {sortedOptions.map((opt, oIdx) => (
                                     <div key={oIdx}>{opt}</div>
                                   ))}
@@ -1267,7 +1466,7 @@ export default function TejQuestionBuilderPage() {
                               )}
 
                               {q.subQuestions && q.subQuestions.length > 0 && (
-                                <div className="pl-7 mt-1.5 space-y-1 text-xs">
+                                <div className="pl-7 mt-1.5 space-y-1 text-[12.5px]">
                                   {q.subQuestions.map((sub, subIdx) => (
                                     <div key={subIdx}>
                                       {formatMathText(sub)}
@@ -1278,7 +1477,7 @@ export default function TejQuestionBuilderPage() {
 
                               {q.caseStudyItems &&
                                 q.caseStudyItems.length > 0 && (
-                                  <div className="pl-6 mt-2 space-y-2 text-xs">
+                                  <div className="pl-6 mt-2 space-y-2.5 text-[12.5px]">
                                     {q.caseStudyItems.map((item, idx) => {
                                       const opts = normalizeOptions(
                                         item.options
@@ -1313,7 +1512,7 @@ export default function TejQuestionBuilderPage() {
                                   <div className="text-center text-[11px] font-bold tracking-widest my-0.5">
                                     OR
                                   </div>
-                                  <div className="text-[13px]">
+                                  <div className="text-[13.5px]">
                                     {formatMathText(q.orOption)}
                                   </div>
                                 </div>
@@ -1326,10 +1525,14 @@ export default function TejQuestionBuilderPage() {
                   ))}
                 </div>
 
+                <div className="mt-8 pt-2 border-t border-gray-400 text-center text-[11px] font-sans font-semibold tracking-widest uppercase text-gray-700">
+                  *** End of {docType} ***
+                </div>
+
                 {includeAnswerKey && (
                   <div className="answer-key-block mt-8 pt-4 border-t-2 border-dashed border-black">
                     <h3 className="text-center text-sm font-bold uppercase tracking-wider mb-3">
-                      {instituteName} — Answer Key & Marking Scheme
+                      {instituteName} — Answer Key &amp; Marking Scheme
                     </h3>
                     <div className="space-y-3 text-xs">
                       {paperData.sections?.map((sec, sIdx) => (
