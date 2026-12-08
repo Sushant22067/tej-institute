@@ -85,7 +85,7 @@ export default function FreeResourceLibrary() {
    */
   function openResource(resource: Resource) {
     window.location.href =
-      `/free-resources/library/${resource.id}`;
+      `/free-resources/${resource.id}`;
   }
 
   return (
