@@ -3,10 +3,30 @@ import {
   errorResponse,
   prisma,
   NextResponse,
-} from "../_lib";
+} from "@/app/api/student/_lib";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+function computePercentage(
+  percentage: number | null,
+  marks: number | null,
+  totalMarks: number | null,
+): number | null {
+  if (typeof percentage === "number" && Number.isFinite(percentage)) {
+    return Math.max(0, Math.min(100, percentage));
+  }
+  if (
+    typeof marks === "number" &&
+    Number.isFinite(marks) &&
+    typeof totalMarks === "number" &&
+    Number.isFinite(totalMarks) &&
+    totalMarks > 0
+  ) {
+    return Math.max(0, Math.min(100, (marks / totalMarks) * 100));
+  }
+  return null;
+}
 
 export async function GET() {
   try {
@@ -21,21 +41,27 @@ export async function GET() {
     const [
       results,
       pendingAssignments,
-      attendance,
+      attendancePresent,
+      attendanceTotal,
       totalResults,
     ] = await Promise.all([
       prisma.result.findMany({
-        where: {
-          studentId: profile.id,
-        },
-        orderBy: {
-          createdAt: "desc",
-        },
-        take: 5,
-        include: {
+        where: { studentId: profile.id },
+        orderBy: { createdAt: "desc" },
+        take: 8,
+        select: {
+          id: true,
+          marks: true,
+          totalMarks: true,
+          percentage: true,
+          rank: true,
+          createdAt: true,
           test: {
-            include: {
-              subject: true,
+            select: {
+              title: true,
+              subject: {
+                select: { name: true },
+              },
             },
           },
         },
@@ -48,12 +74,16 @@ export async function GET() {
         },
       }),
 
-      prisma.attendance.findMany({
+      prisma.attendance.count({
         where: {
           studentId: profile.id,
-        },
-        select: {
           present: true,
+        },
+      }),
+
+      prisma.attendance.count({
+        where: {
+          studentId: profile.id,
         },
       }),
 
@@ -64,13 +94,27 @@ export async function GET() {
       }),
     ]);
 
-    const scores = results
-      .map((result) => result.percentage)
-      .filter(
-        (value): value is number =>
-          typeof value === "number" &&
-          Number.isFinite(value)
-      );
+    const normalizedResults = results.map((result) => ({
+      ...result,
+      computedPercentage: computePercentage(
+        result.percentage,
+        result.marks,
+        result.totalMarks,
+      ),
+    }));
+
+    const scores = normalizedResults
+      .map((result) => result.computedPercentage)
+      .filter((value): value is number => value !== null);
+
+    const activeEnrollments = profile.enrollments.filter((enrollment) => {
+      const status = (enrollment as { status?: string }).status;
+      return !status || status === "ACTIVE";
+    });
+
+    const attendancePercentage = attendanceTotal
+      ? Math.round((attendancePresent / attendanceTotal) * 100)
+      : null;
 
     return NextResponse.json({
       success: true,
@@ -81,59 +125,44 @@ export async function GET() {
         accountStatus: user.status,
       },
 
-      courses: profile.enrollments.map(
-        (enrollment) => ({
-          enrollmentId: enrollment.id,
-          batchId: enrollment.batch.id,
-          batchName: enrollment.batch.name,
-          courseId: enrollment.batch.course.id,
-          courseName: enrollment.batch.course.name,
-          description:
-            enrollment.batch.course.description,
-        })
-      ),
+      courses: activeEnrollments.map((enrollment) => ({
+        enrollmentId: enrollment.id,
+        batchId: enrollment.batch.id,
+        batchName: enrollment.batch.name,
+        courseId: enrollment.batch.course.id,
+        courseName: enrollment.batch.course.name,
+        description: enrollment.batch.course.description,
+      })),
 
       stats: {
-        enrolledCourses:
-          profile.enrollments.length,
-
+        enrolledCourses: activeEnrollments.length,
         testsRecorded: totalResults,
-
         averageScore: scores.length
           ? Math.round(
-              scores.reduce(
-                (total, score) => total + score,
-                0
-              ) / scores.length
+              scores.reduce((total, score) => total + score, 0) / scores.length,
             )
           : null,
-
         pendingAssignments,
-
-        attendancePresent:
-          attendance.filter(
-            (record) => record.present
-          ).length,
-
-        attendanceTotal: attendance.length,
+        attendancePresent,
+        attendanceTotal,
+        attendancePercentage,
       },
 
-      recentResults: results.map((result) => ({
+      recentResults: normalizedResults.slice(0, 5).map((result) => ({
         id: result.id,
-        testName: result.test.title,
-        subject:
-          result.test.subject?.name ?? null,
+        testName: result.test?.title ?? "Test Result",
+        subject: result.test?.subject?.name ?? null,
         marks: result.marks,
         totalMarks: result.totalMarks,
-        percentage: result.percentage,
+        percentage:
+          result.computedPercentage !== null
+            ? Math.round(result.computedPercentage)
+            : null,
         rank: result.rank,
         date: result.createdAt,
       })),
     });
   } catch (error) {
-    return errorResponse(
-      "Unable to load student overview.",
-      error
-    );
+    return errorResponse("Unable to load student overview.", error);
   }
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { hashPassword, isValidPassword } from "@/lib/password";
@@ -25,6 +26,10 @@ const DEFAULT_PERMISSIONS: StaffPermissions = {
 
 function clean(value: unknown) {
   return String(value ?? "").trim();
+}
+
+function cleanMobile(value: unknown) {
+  return clean(value).replace(/\D/g, "");
 }
 
 function normalizePermissions(value: unknown): StaffPermissions {
@@ -267,15 +272,15 @@ export async function POST(request: Request) {
     const auth = await requireAdmin();
     if (auth.response) return auth.response;
 
-    const body = await request.json();
+    const body = (await request.json()) as Record<string, unknown>;
     const name = clean(body.name);
-    const mobile = clean(body.mobile).replace(/\s+/g, "");
+    const mobile = cleanMobile(body.mobile);
     const email = clean(body.email).toLowerCase();
     const password = String(body.password ?? "");
     const employeeCode = clean(body.employeeCode);
     const designation = clean(body.designation);
     const bio = clean(body.bio);
-    const permissions = normalizePermissions(body.permissions);
+    const permissions = normalizePermissions(body.permissions) as Prisma.InputJsonValue;
 
     if (!name) {
       return NextResponse.json({ success: false, message: "Staff name is required." }, { status: 400 });
@@ -351,29 +356,36 @@ export async function PATCH(request: Request) {
     const auth = await requireAdmin();
     if (auth.response) return auth.response;
 
-    const body = await request.json();
+    const body = (await request.json()) as Record<string, unknown>;
     const userId = clean(body.userId);
+    const hasName = body.name !== undefined;
+    const hasMobile = body.mobile !== undefined;
+    const hasEmail = body.email !== undefined;
+    const hasEmployeeCode = body.employeeCode !== undefined;
+    const hasDesignation = body.designation !== undefined;
+    const hasBio = body.bio !== undefined;
+    const hasPermissions = body.permissions !== undefined;
+
     const name = clean(body.name);
-    const mobile = clean(body.mobile).replace(/\s+/g, "");
+    const mobile = cleanMobile(body.mobile);
     const email = clean(body.email).toLowerCase();
     const employeeCode = clean(body.employeeCode);
     const designation = clean(body.designation);
     const bio = clean(body.bio);
     const status = clean(body.status).toUpperCase();
     const password = String(body.password ?? "");
-    const hasPermissions = Object.prototype.hasOwnProperty.call(body, "permissions");
-    const permissions = normalizePermissions(body.permissions);
+    const permissions = normalizePermissions(body.permissions) as Prisma.InputJsonValue;
 
     if (!userId) {
       return NextResponse.json({ success: false, message: "Staff ID is required." }, { status: 400 });
     }
-    if (body.name !== undefined && !name) {
+    if (hasName && !name) {
       return NextResponse.json({ success: false, message: "Staff name is required." }, { status: 400 });
     }
-    if (body.mobile !== undefined && !validMobile(mobile)) {
+    if (hasMobile && !validMobile(mobile)) {
       return NextResponse.json({ success: false, message: "Enter a valid mobile number." }, { status: 400 });
     }
-    if (body.email !== undefined && !validEmail(email)) {
+    if (hasEmail && !validEmail(email)) {
       return NextResponse.json({ success: false, message: "Enter a valid email address." }, { status: 400 });
     }
     if (status && !["ACTIVE", "INACTIVE", "BLOCKED"].includes(status)) {
@@ -394,38 +406,39 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ success: false, message: "Staff account not found." }, { status: 404 });
     }
 
-    const updateData: {
-      name?: string;
-      mobile?: string;
-      email?: string | null;
-      status?: "ACTIVE" | "INACTIVE" | "BLOCKED";
-      passwordHash?: string;
-    } = {};
-    if (body.name !== undefined) updateData.name = name;
-    if (body.mobile !== undefined) updateData.mobile = mobile;
-    if (body.email !== undefined) updateData.email = email || null;
+    const updateData: Prisma.UserUpdateInput = {};
+    if (hasName) updateData.name = name;
+    if (hasMobile) updateData.mobile = mobile;
+    if (hasEmail) updateData.email = email || null;
     if (status) updateData.status = status as "ACTIVE" | "INACTIVE" | "BLOCKED";
     if (password) updateData.passwordHash = await hashPassword(password);
 
-    const updatedStaff = await prisma.$transaction(async (tx) => {
-      const updated = await tx.user.update({ where: { id: userId }, data: updateData });
+    const shouldUpsertProfile =
+      hasEmployeeCode || hasDesignation || hasBio || hasPermissions;
 
-      await tx.facultyProfile.upsert({
-        where: { userId },
-        create: {
-          userId,
-          employeeCode: employeeCode || null,
-          designation: designation || null,
-          bio: bio || null,
-          permissions,
-        },
-        update: {
-          employeeCode: employeeCode || null,
-          designation: designation || null,
-          bio: bio || null,
-          ...(hasPermissions ? { permissions } : {}),
-        },
-      });
+    const updatedStaff = await prisma.$transaction(async (tx) => {
+      if (Object.keys(updateData).length > 0) {
+        await tx.user.update({ where: { id: userId }, data: updateData });
+      }
+
+      if (shouldUpsertProfile) {
+        await tx.facultyProfile.upsert({
+          where: { userId },
+          create: {
+            userId,
+            employeeCode: hasEmployeeCode ? employeeCode || null : null,
+            designation: hasDesignation ? designation || null : null,
+            bio: hasBio ? bio || null : null,
+            permissions,
+          },
+          update: {
+            ...(hasEmployeeCode ? { employeeCode: employeeCode || null } : {}),
+            ...(hasDesignation ? { designation: designation || null } : {}),
+            ...(hasBio ? { bio: bio || null } : {}),
+            ...(hasPermissions ? { permissions } : {}),
+          },
+        });
+      }
 
       if (status === "INACTIVE" || status === "BLOCKED" || password) {
         await tx.session.deleteMany({ where: { userId } });

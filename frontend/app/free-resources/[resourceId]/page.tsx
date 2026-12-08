@@ -1,5 +1,8 @@
 import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
 import ResourceViewer from "@/components/ResourceViewer";
+
+export const dynamic = "force-dynamic";
 
 type PageProps = {
   params: Promise<{
@@ -7,46 +10,47 @@ type PageProps = {
   }>;
 };
 
-async function getResource(resourceId: string) {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    "http://localhost:3000";
-
-  try {
-    const response = await fetch(
-      `${baseUrl}/api/free-resources/library/${resourceId}`,
-      {
-        cache: "no-store",
-      }
-    );
-
-    if (!response.ok) {
-      return null;
-    }
-
-    const data = await response.json();
-
-    if (!data.success || !data.resource) {
-      return null;
-    }
-
-    return data.resource;
-  } catch (error) {
-    console.error(
-      "Free resource viewer error:",
-      error
-    );
-
-    return null;
-  }
-}
-
 export default async function FreeResourceViewerPage({
   params,
 }: PageProps) {
   const { resourceId } = await params;
 
-  const resource = await getResource(resourceId);
+  if (!resourceId?.trim()) {
+    notFound();
+  }
+
+  const resource = await prisma.resource.findFirst({
+    where: {
+      id: resourceId,
+      active: true,
+      accessLevel: "PUBLIC",
+    },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      type: true,
+      url: true,
+      driveFileId: true,
+      driveFolderId: true,
+      fileName: true,
+      fileSize: true,
+      mimeType: true,
+      thumbnailUrl: true,
+      course: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+      chapter: {
+        select: {
+          id: true,
+          title: true,
+        },
+      },
+    },
+  });
 
   if (!resource) {
     notFound();
@@ -54,7 +58,17 @@ export default async function FreeResourceViewerPage({
 
   return (
     <main className="min-h-screen bg-slate-50">
-      <ResourceViewer resource={resource} />
+      <ResourceViewer
+        resource={{
+          ...resource,
+          chapter: resource.chapter
+            ? {
+                id: resource.chapter.id,
+                name: resource.chapter.title,
+              }
+            : undefined,
+        }}
+      />
     </main>
   );
 }

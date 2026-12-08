@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const resources = await prisma.resource.findMany({
@@ -9,12 +11,8 @@ export async function GET() {
         accessLevel: "PUBLIC",
       },
       orderBy: [
-        {
-          displayOrder: "asc",
-        },
-        {
-          createdAt: "desc",
-        },
+        { displayOrder: "asc" },
+        { createdAt: "desc" },
       ],
       include: {
         course: true,
@@ -27,19 +25,14 @@ export async function GET() {
       resources,
     });
   } catch (error) {
-    console.error(
-      "FREE RESOURCE LIBRARY ERROR:",
-      error
-    );
+    console.error("FREE RESOURCE LIBRARY ERROR:", error);
 
     return NextResponse.json(
       {
         success: false,
         message: "Unable to load free resources.",
       },
-      {
-        status: 500,
-      }
+      { status: 500 }
     );
   }
 }

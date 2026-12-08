@@ -1,6 +1,6 @@
-
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 type AssignmentDetails = {
@@ -24,7 +24,7 @@ type Assignment = {
 
 type Filter = "ALL" | "PENDING" | "SUBMITTED" | "GRADED";
 
-const filters: { label: string; value: Filter }[] = [
+const FILTERS: { label: string; value: Filter }[] = [
   { label: "All", value: "ALL" },
   { label: "Pending", value: "PENDING" },
   { label: "Submitted", value: "SUBMITTED" },
@@ -35,15 +35,31 @@ function statusOf(item: Assignment) {
   return (item.status ?? "PENDING").toUpperCase();
 }
 
-function statusStyle(status: string) {
+function statusAccent(status: string, overdue: boolean) {
+  if (overdue) {
+    return {
+      border: "border-l-rose-600",
+      badge: "border-rose-200 bg-rose-50 text-rose-700",
+    };
+  }
+
   switch (status) {
     case "SUBMITTED":
-      return "bg-blue-50 text-blue-700 ring-blue-200";
+      return {
+        border: "border-l-[#075b9f]",
+        badge: "border-sky-200 bg-sky-50 text-[#075b9f]",
+      };
     case "GRADED":
     case "EVALUATED":
-      return "bg-green-50 text-green-700 ring-green-200";
+      return {
+        border: "border-l-emerald-600",
+        badge: "border-emerald-200 bg-emerald-50 text-emerald-800",
+      };
     default:
-      return "bg-amber-50 text-amber-700 ring-amber-200";
+      return {
+        border: "border-l-amber-500",
+        badge: "border-amber-200 bg-amber-50 text-amber-800",
+      };
   }
 }
 
@@ -55,13 +71,11 @@ function statusLabel(status: string) {
 
 function formatDate(value?: string | null) {
   if (!value) return "Not specified";
-
   const date = new Date(value);
-
   if (Number.isNaN(date.getTime())) return "Date unavailable";
 
   return date.toLocaleDateString("en-IN", {
-    day: "numeric",
+    day: "2-digit",
     month: "short",
     year: "numeric",
   });
@@ -69,11 +83,9 @@ function formatDate(value?: string | null) {
 
 function isOverdue(item: Assignment) {
   const dueDate = item.assignment?.dueDate;
-
   if (!dueDate) return false;
 
   const due = new Date(dueDate);
-
   if (Number.isNaN(due.getTime())) return false;
 
   const today = new Date();
@@ -108,18 +120,16 @@ export default function StudentAssignmentsPage() {
 
       if (!response.ok || !data.success) {
         throw new Error(
-          data.message || "Unable to load your assignments."
+          data.message || "Unable to load your assignments.",
         );
       }
 
-      setItems(
-        Array.isArray(data.assignments) ? data.assignments : []
-      );
+      setItems(Array.isArray(data.assignments) ? data.assignments : []);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Something went wrong while loading assignments."
+          : "Something went wrong while loading assignments.",
       );
     } finally {
       setLoading(false);
@@ -133,15 +143,15 @@ export default function StudentAssignmentsPage() {
   const counts = useMemo(() => {
     const pending = items.filter(
       (item) =>
-        !["SUBMITTED", "EVALUATED", "GRADED"].includes(statusOf(item))
+        !["SUBMITTED", "EVALUATED", "GRADED"].includes(statusOf(item)),
     ).length;
 
     const submitted = items.filter(
-      (item) => statusOf(item) === "SUBMITTED"
+      (item) => statusOf(item) === "SUBMITTED",
     ).length;
 
     const graded = items.filter((item) =>
-      ["EVALUATED", "GRADED"].includes(statusOf(item))
+      ["EVALUATED", "GRADED"].includes(statusOf(item)),
     ).length;
 
     return {
@@ -159,8 +169,10 @@ export default function StudentAssignmentsPage() {
       .filter((item) => {
         const status = statusOf(item);
 
-        if (filter === "PENDING" &&
-          ["SUBMITTED", "EVALUATED", "GRADED"].includes(status)) {
+        if (
+          filter === "PENDING" &&
+          ["SUBMITTED", "EVALUATED", "GRADED"].includes(status)
+        ) {
           return false;
         }
 
@@ -198,53 +210,83 @@ export default function StudentAssignmentsPage() {
   }, [items, filter, search]);
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 sm:px-6 sm:py-8">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-600">
-              TEJ Institute · Student Portal
-            </p>
-
-            <h1 className="mt-2 text-3xl font-bold tracking-tight">
-              My Assignments
-            </h1>
-
-            <p className="mt-2 text-sm text-slate-500">
-              Stay on top of your work, deadlines and results.
-            </p>
-          </div>
+    <div className="min-h-screen bg-[#f4f6fb] text-slate-950">
+      <header className="border-b border-slate-200 bg-white px-4 sm:px-6">
+        <div className="mx-auto flex h-12 max-w-[1440px] items-center justify-between gap-4">
+          <nav
+            aria-label="Section links"
+            className="flex h-full items-center gap-6 text-xs font-bold sm:text-sm"
+          >
+            <Link
+              href="/student"
+              className="flex h-full items-center text-slate-500 transition hover:text-[#0b1b36]"
+            >
+              Overview
+            </Link>
+            <span className="flex h-full items-center border-b-2 border-[#075b9f] text-[#0b1b36]">
+              Assignments
+            </span>
+            <Link
+              href="/student/exams"
+              className="flex h-full items-center text-slate-500 transition hover:text-[#0b1b36]"
+            >
+              Exams
+            </Link>
+          </nav>
 
           <button
             type="button"
             onClick={() => void loadAssignments()}
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold shadow-sm transition hover:bg-slate-100 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-[#075b9f] hover:text-[#075b9f] disabled:opacity-50"
           >
-            <span aria-hidden="true">↻</span>
-            Refresh
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              className="h-3.5 w-3.5"
+            >
+              <path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.7" />
+              <path d="M20 4v4.7h-4.7" />
+            </svg>
+            <span>Refresh</span>
           </button>
-        </header>
+        </div>
+      </header>
 
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="Total assignments" value={counts.all} icon="📚" />
-          <StatCard label="Pending" value={counts.pending} icon="⏳" />
-          <StatCard label="Submitted" value={counts.submitted} icon="📤" />
-          <StatCard label="Graded" value={counts.graded} icon="✓" />
+      <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-6 sm:px-6">
+        <section className="border-b border-slate-200 pb-5">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#075b9f]">
+            Practice
+          </p>
+          <h1 className="mt-1 text-2xl font-black tracking-tight text-[#0b1b36]">
+            Assignments
+          </h1>
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+            Deadlines, remarks, and marks ordered by due date.
+          </p>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {filters.map((item) => (
+        <section className="grid grid-cols-2 divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <LedgerCell label="Total" value={counts.all} />
+          <LedgerCell label="Pending" value={counts.pending} tone="text-amber-700" />
+          <LedgerCell label="Submitted" value={counts.submitted} tone="text-[#075b9f]" />
+          <LedgerCell label="Graded" value={counts.graded} tone="text-emerald-700" />
+        </section>
+
+        <section className="rounded-md border border-slate-200 bg-white">
+          <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+            <div className="flex gap-1 overflow-x-auto">
+              {FILTERS.map((item) => (
                 <button
                   key={item.value}
                   type="button"
                   onClick={() => setFilter(item.value)}
-                  className={`shrink-0 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                  className={`shrink-0 rounded-sm px-2.5 py-1 text-xs font-bold transition ${
                     filter === item.value
-                      ? "bg-blue-600 text-white shadow-sm"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      ? "bg-[#0b1b36] text-white"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-[#0b1b36]"
                   }`}
                 >
                   {item.label}
@@ -252,53 +294,61 @@ export default function StudentAssignmentsPage() {
               ))}
             </div>
 
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search assignments or subjects..."
-              aria-label="Search assignments"
-              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 lg:max-w-sm"
-            />
+            <div className="relative sm:w-64">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search title or subject..."
+                aria-label="Search assignments"
+                className="w-full rounded-sm border border-slate-200 bg-[#f8fafd] py-1.5 pl-8 pr-2.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-[#075b9f] focus:bg-white focus:outline-none"
+              />
+            </div>
           </div>
         </section>
 
         {loading ? (
-          <section className="rounded-2xl border bg-white p-12 text-center">
-            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-blue-600" />
-            <p className="mt-4 text-sm text-slate-500">
-              Loading your assignments...
+          <section className="rounded-md border border-slate-200 bg-white p-10 text-center">
+            <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-[#075b9f]" />
+            <p className="mt-3 text-xs font-semibold text-slate-500">
+              Loading assignments...
             </p>
           </section>
         ) : error ? (
-          <section className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
-            <p className="font-semibold text-red-800">
-              Could not load assignments
-            </p>
-            <p className="mt-2 text-sm text-red-700">{error}</p>
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div>
+              <p className="font-bold">Could not load assignments</p>
+              <p className="mt-0.5 text-xs text-rose-700">{error}</p>
+            </div>
             <button
               type="button"
               onClick={() => void loadAssignments()}
-              className="mt-4 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700"
+              className="rounded-sm bg-rose-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-800"
             >
               Try again
             </button>
           </section>
         ) : filteredAssignments.length === 0 ? (
-          <section className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-            <div className="text-4xl">📝</div>
-
-            <h2 className="mt-4 text-lg font-bold">
+          <section className="rounded-md border border-slate-200 bg-white px-6 py-12 text-center">
+            <h2 className="text-sm font-black text-[#0b1b36]">
               {search || filter !== "ALL"
                 ? "No matching assignments"
                 : "No assignments yet"}
             </h2>
-
-            <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+            <p className="mx-auto mt-1.5 max-w-md text-xs text-slate-500">
               {search || filter !== "ALL"
-                ? "Try another search term or select a different filter."
-                : "Your assignments will appear here when they are assigned to you."}
+                ? "Try another search term or switch status filters."
+                : "Your assignments will appear here when assigned."}
             </p>
-
             {(search || filter !== "ALL") && (
               <button
                 type="button"
@@ -306,127 +356,140 @@ export default function StudentAssignmentsPage() {
                   setSearch("");
                   setFilter("ALL");
                 }}
-                className="mt-4 font-semibold text-blue-600 hover:underline"
+                className="mt-3 rounded-sm border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#0b1b36] hover:border-[#075b9f] hover:text-[#075b9f]"
               >
                 Clear filters
               </button>
             )}
           </section>
         ) : (
-          <section className="space-y-3">
+          <section className="overflow-hidden rounded-md border border-slate-200 bg-white divide-y divide-slate-200">
             {filteredAssignments.map((item, index) => {
               const assignment = item.assignment;
               const status = statusOf(item);
               const overdue = isOverdue(item);
+              const accent = statusAccent(status, overdue);
               const isExpanded = expanded === item.id;
 
               return (
                 <article
                   key={item.id || `${assignment?.id ?? "missing"}-${index}`}
-                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-slate-300"
+                  className={`border-l-2 ${accent.border}`}
                 >
-                  <div className="flex w-full flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="grid items-center gap-3 p-4 transition hover:bg-[#fafbfd] lg:grid-cols-[1fr_140px_96px_auto]">
                     <button
                       type="button"
-                      onClick={() =>
-                        setExpanded(isExpanded ? null : item.id)
-                      }
+                      onClick={() => setExpanded(isExpanded ? null : item.id)}
                       aria-expanded={isExpanded}
-                      className="flex min-w-0 flex-1 gap-3 text-left"
+                      className="min-w-0 text-left"
                     >
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-xl">
-                        📄
-                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="break-words text-sm font-black text-[#0b1b36]">
+                          {assignment?.title || "Assignment details unavailable"}
+                        </h2>
 
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="break-words font-bold text-slate-900">
-                            {assignment?.title || "Assignment details unavailable"}
-                          </h2>
+                        <span
+                          className={`rounded-sm border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${accent.badge}`}
+                        >
+                          {statusLabel(status)}
+                        </span>
 
-                          <span
-                            className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${statusStyle(status)}`}
-                          >
-                            {statusLabel(status)}
+                        {overdue && (
+                          <span className="rounded-sm border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                            Overdue
                           </span>
-
-                          {overdue && (
-                            <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-200">
-                              Overdue
-                            </span>
-                          )}
-                        </div>
-
-                        <p className="mt-1 text-sm text-slate-500">
-                          {assignment?.subject?.name ?? "General"}
-                        </p>
-
-                        <p className="mt-2 text-xs text-slate-500">
-                          Due: {formatDate(assignment?.dueDate)}
-                        </p>
+                        )}
                       </div>
+
+                      <p className="mt-1 text-xs font-medium text-slate-500">
+                        {assignment?.subject?.name ?? "General"}
+                      </p>
                     </button>
 
-                    <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-3 sm:justify-end lg:border-0 lg:pt-0">
-                      <div className="text-left sm:text-right">
-                        <p className="text-xs text-slate-500">Marks</p>
-                        <p className="mt-1 font-bold">
-                          {item.marks ?? "—"}
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpanded(isExpanded ? null : item.id)
-                        }
-                        className="text-sm font-semibold text-blue-600"
-                      >
-                        {isExpanded ? "Hide details ↑" : "View details ↓"}
-                      </button>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Due
+                      </p>
+                      <p className="mt-0.5 text-xs font-bold tabular-nums text-[#0b1b36]">
+                        {formatDate(assignment?.dueDate)}
+                      </p>
                     </div>
+
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Marks
+                      </p>
+                      <p className="mt-0.5 text-xs font-black tabular-nums text-[#0b1b36]">
+                        {item.marks ?? "—"}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setExpanded(isExpanded ? null : item.id)}
+                      className="inline-flex items-center justify-between gap-1.5 rounded-sm border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#0b1b36] transition hover:border-[#075b9f] hover:text-[#075b9f] lg:justify-center"
+                    >
+                      <span>{isExpanded ? "Hide" : "Details"}</span>
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        className={`h-3.5 w-3.5 transition-transform ${
+                          isExpanded ? "rotate-180" : ""
+                        }`}
+                      >
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </button>
                   </div>
 
                   {isExpanded && (
-                    <div className="border-t border-slate-100 bg-slate-50 p-4 sm:p-5">
-                      <h3 className="font-semibold">Assignment details</h3>
+                    <div className="border-t border-slate-200 bg-[#fafbfd] p-4 sm:px-5">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Instructions
+                      </p>
 
-                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
+                      <p className="mt-1.5 whitespace-pre-wrap text-sm leading-6 text-slate-700">
                         {assignment?.description ||
                           "No additional instructions have been provided."}
                       </p>
 
                       {!assignment && (
-                        <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                          Assignment details could not be loaded. Please contact your institute.
+                        <p className="mt-3 rounded-sm border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900">
+                          Assignment details could not be loaded. Please contact
+                          your institute.
                         </p>
                       )}
 
                       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                        <div className="rounded-xl border bg-white p-4">
-                          <p className="text-xs text-slate-500">
+                        <div className="rounded-sm border border-slate-200 bg-white p-3.5">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                             Submission date
                           </p>
-                          <p className="mt-1 text-sm font-semibold">
+                          <p className="mt-1 text-xs font-bold tabular-nums text-[#0b1b36]">
                             {item.submittedAt
                               ? formatDate(item.submittedAt)
                               : "Not submitted"}
                           </p>
                         </div>
 
-                        <div className="rounded-xl border bg-white p-4">
-                          <p className="text-xs text-slate-500">
+                        <div className="rounded-sm border border-slate-200 bg-white p-3.5">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                             Teacher remarks
                           </p>
-                          <p className="mt-1 whitespace-pre-wrap text-sm font-medium">
+                          <p className="mt-1 whitespace-pre-wrap text-xs font-medium text-slate-700">
                             {item.remarks || "No remarks yet"}
                           </p>
                         </div>
                       </div>
 
-                      {!["SUBMITTED", "EVALUATED", "GRADED"].includes(status) && (
-                        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                          You can view the assignment details here. File upload and submission are not enabled on this page yet.
+                      {!["SUBMITTED", "EVALUATED", "GRADED"].includes(
+                        status,
+                      ) && (
+                        <div className="mt-3 rounded-sm border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+                          File upload and submission are not enabled on this
+                          page yet.
                         </div>
                       )}
                     </div>
@@ -438,38 +501,30 @@ export default function StudentAssignmentsPage() {
         )}
 
         {!loading && !error && items.length > 0 && (
-          <p className="text-center text-xs text-slate-400">
-            Showing {filteredAssignments.length} of {items.length} assignments
+          <p className="text-right font-mono text-[11px] tabular-nums text-slate-500">
+            {filteredAssignments.length} / {items.length}
           </p>
         )}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
 
-function StatCard({
+function LedgerCell({
   label,
   value,
-  icon,
+  tone = "text-[#0b1b36]",
 }: {
   label: string;
   value: number;
-  icon: string;
+  tone?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-slate-500 sm:text-sm">
-          {label}
-        </p>
-        <span className="text-lg" aria-hidden="true">
-          {icon}
-        </span>
-      </div>
-
-      <p className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
-        {value}
+    <div className="px-4 py-3">
+      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+        {label}
       </p>
+      <p className={`mt-1 text-xl font-black tabular-nums ${tone}`}>{value}</p>
     </div>
   );
 }

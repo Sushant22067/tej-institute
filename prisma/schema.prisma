@@ -132,9 +132,9 @@ model FacultyProfile {
   designation  String?
   bio          String?
   photoUrl     String?
+  permissions  Json?
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
-  permissions  Json?
   user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   courses      FacultyCourse[]
 }

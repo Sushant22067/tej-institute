@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+export const dynamic = "force-dynamic";
+
 type RouteContext = {
   params: Promise<{
     resourceId: string;
@@ -8,13 +10,13 @@ type RouteContext = {
 };
 
 export async function GET(
-  request: Request,
+  _request: Request,
   { params }: RouteContext
 ) {
   try {
     const { resourceId } = await params;
 
-    if (!resourceId) {
+    if (!resourceId?.trim()) {
       return NextResponse.json(
         {
           success: false,
@@ -23,17 +25,6 @@ export async function GET(
         { status: 400 }
       );
     }
-
-    /*
-     * ---------------------------------------------------------
-     * FIND PUBLIC RESOURCE
-     * ---------------------------------------------------------
-     *
-     * Only resources marked PUBLIC by staff
-     * can be accessed from the free-resource section.
-     *
-     * ENROLLED_ONLY resources will NOT be returned.
-     */
 
     const resource = await prisma.resource.findFirst({
       where: {
@@ -47,30 +38,25 @@ export async function GET(
         description: true,
         type: true,
         accessLevel: true,
-
         url: true,
         driveFileId: true,
         driveFolderId: true,
-
         fileName: true,
         fileSize: true,
         mimeType: true,
         thumbnailUrl: true,
-
         displayOrder: true,
         createdAt: true,
-
         course: {
           select: {
             id: true,
             name: true,
           },
         },
-
         chapter: {
           select: {
             id: true,
-            title: true,
+            name: true,
           },
         },
       },
@@ -91,10 +77,7 @@ export async function GET(
       resource,
     });
   } catch (error) {
-    console.error(
-      "Free resource viewer API error:",
-      error
-    );
+    console.error("Free resource viewer API error:", error);
 
     return NextResponse.json(
       {
