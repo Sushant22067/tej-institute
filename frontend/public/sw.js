@@ -1,22 +1,36 @@
-
-const CACHE_NAME = "tej-institute-v1";
+const CACHE_NAME = "tej-pwa-shell-v1";
 
 self.addEventListener("install", (event) => {
-  self.skipWaiting();
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    (async () => {
-      const cacheNames = await caches.keys();
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
+});
 
-      await Promise.all(
-        cacheNames
-          .filter((name) => name.startsWith("tej-institute-") && name !== CACHE_NAME)
-          .map((name) => caches.delete(name))
-      );
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
 
-      await self.clients.claim();
-    })()
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Never cache API routes or Next.js data requests so CBT attempts, timers, and auth stay live
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/data/")) {
+    return;
+  }
+
+  event.respondWith(
+    fetch(event.request).catch(() => caches.match(event.request))
   );
 });
