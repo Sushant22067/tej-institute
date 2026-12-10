@@ -25,8 +25,6 @@ export const metadata: Metadata = {
     "Vasai",
   ],
 
-  manifest: "/manifest.json",
-
   applicationName: "TEJ Institute",
 
   appleWebApp: {
