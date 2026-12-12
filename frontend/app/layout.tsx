@@ -4,6 +4,7 @@ import "./globals.css";
 import MainWebsiteContact from "@/components/MainWebsiteContact";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import InstallAppPrompt from "@/components/InstallAppPrompt";
+import ChristmasOverlay from "@/components/ChristmasOverlay";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.tejinstitute.in"),
@@ -80,6 +81,7 @@ export default function RootLayout({
     <html lang="en">
       <body className="tej-christmas-theme">
         <ServiceWorkerRegister />
+        <ChristmasOverlay />
 
         {children}
 

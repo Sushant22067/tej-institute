@@ -3,16 +3,41 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #172033;
+  --foreground: #14261c;
 
-  --tej-blue: #075b9f;
-  --tej-blue-dark: #06477d;
-  --tej-blue-light: #eaf5fc;
+  /* Core Christmas Palette: Red, Green & White */
+  --tej-red: #c81e1e;
+  --tej-red-dark: #991b1b;
+  --tej-red-light: #fef2f2;
 
-  --tej-red: #f20d16;
-  --tej-red-dark: #c90810;
+  --tej-green: #15803d;
+  --tej-green-dark: #0f5132;
+  --tej-green-light: #f0fdf4;
 
-  --tej-navy: #061a2d;
+  /* Overwrite legacy blue/navy tokens */
+  --tej-blue: #c81e1e;
+  --tej-blue-dark: #991b1b;
+  --tej-blue-light: #f0fdf4;
+  --tej-navy: #0f5132;
+}
+
+body.tej-christmas-theme {
+  --background: #ffffff;
+  --foreground: #14261c;
+
+  --tej-blue: #c81e1e;
+  --tej-blue-dark: #991b1b;
+  --tej-blue-light: #f0fdf4;
+  --tej-red: #c81e1e;
+  --tej-red-dark: #991b1b;
+  --tej-navy: #0f5132;
+
+  background-color: #ffffff;
+  background-image:
+    radial-gradient(circle at 0% 0%, rgba(200, 30, 30, 0.045) 0%, transparent 36%),
+    radial-gradient(circle at 100% 0%, rgba(21, 128, 61, 0.055) 0%, transparent 36%);
+  background-repeat: no-repeat;
+  color: #14261c;
 }
 
 * {
@@ -27,10 +52,7 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family:
-    Arial,
-    Helvetica,
-    sans-serif;
+  font-family: Arial, Helvetica, sans-serif;
 }
 
 body,
@@ -63,8 +85,8 @@ img {
 }
 
 ::selection {
-  background: var(--tej-blue);
-  color: white;
+  background: #c81e1e;
+  color: #ffffff;
 }
 
 ::-webkit-scrollbar {
@@ -72,20 +94,164 @@ img {
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #ffffff;
 }
 
 ::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: #94a3b8;
+  background: #15803d;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--tej-blue);
+  background: #c81e1e;
 }
 
 /* =========================================================
-   TEJ CENTRE MAP
+   GLOBAL OVERWRITE OF LEGACY BLUE / NAVY TAILWIND CLASSES
+   (Solid colors & borders only — preserves Tailwind v4 gradients)
+========================================================= */
+
+/* 1. Primary Blue Buttons & Badges -> Christmas Red */
+body.tej-christmas-theme :is(
+  .bg-blue-500,
+  .bg-blue-600,
+  .bg-blue-700,
+  .bg-sky-500,
+  .bg-sky-600,
+  .bg-sky-700,
+  .bg-indigo-600,
+  .bg-indigo-700,
+  [class*="bg-[#075b9f]"],
+  [class*="bg-[#2563eb]"]
+) {
+  background-color: #c81e1e !important;
+  color: #ffffff !important;
+}
+
+body.tej-christmas-theme :is(
+  .hover\:bg-blue-600:hover,
+  .hover\:bg-blue-700:hover,
+  .hover\:bg-blue-800:hover,
+  .hover\:bg-sky-600:hover,
+  .hover\:bg-sky-700:hover,
+  .hover\:bg-indigo-700:hover,
+  [class*="hover:bg-[#06477d]"]:hover
+) {
+  background-color: #991b1b !important;
+  color: #ffffff !important;
+}
+
+/* 2. Dark Navy / Slate-900 Surfaces -> Evergreen Pine */
+body.tej-christmas-theme :is(
+  .bg-blue-900,
+  .bg-blue-950,
+  .bg-sky-900,
+  .bg-sky-950,
+  .bg-indigo-900,
+  .bg-indigo-950,
+  .bg-slate-900,
+  .bg-slate-950,
+  .bg-gray-900,
+  .bg-zinc-900,
+  [class*="bg-[#061a2d]"],
+  [class*="bg-[#102d52]"],
+  [class*="bg-[#0f172a]"]
+) {
+  background-color: #0f5132 !important;
+  color: #ffffff !important;
+}
+
+/* 3. Light Blue Section Tints -> Crisp Mint-Snow White */
+body.tej-christmas-theme :is(
+  .bg-blue-50,
+  .bg-blue-100,
+  .bg-sky-50,
+  .bg-sky-100,
+  .bg-indigo-50,
+  .bg-indigo-100,
+  [class*="bg-[#eaf5fc]"]
+) {
+  background-color: #f0fdf4 !important;
+}
+
+/* 4. Blue Text -> Evergreen & Christmas Red */
+body.tej-christmas-theme :is(
+  .text-blue-600,
+  .text-blue-700,
+  .text-blue-800,
+  .text-blue-900,
+  .text-sky-600,
+  .text-sky-700,
+  .text-indigo-600,
+  .text-indigo-700,
+  [class*="text-[#075b9f]"],
+  [class*="text-[#102d52]"]
+) {
+  color: #15803d !important;
+}
+
+body.tej-christmas-theme :is(
+  .text-blue-400,
+  .text-blue-500,
+  .text-sky-400,
+  .text-sky-500
+) {
+  color: #c81e1e !important;
+}
+
+body.tej-christmas-theme :is(
+  .text-blue-100,
+  .text-blue-200,
+  .text-blue-300,
+  .text-sky-100,
+  .text-sky-200
+) {
+  color: #dcfce7 !important;
+}
+
+body.tej-christmas-theme :is(
+  .hover\:text-blue-600:hover,
+  .hover\:text-blue-700:hover,
+  .hover\:text-sky-600:hover
+) {
+  color: #c81e1e !important;
+}
+
+/* 5. Blue Borders & Focus Rings -> Green & Red Accents */
+body.tej-christmas-theme :is(
+  .border-blue-100,
+  .border-blue-200,
+  .border-blue-300,
+  .border-sky-200,
+  .border-indigo-200
+) {
+  border-color: #bbf7d0 !important;
+}
+
+body.tej-christmas-theme :is(
+  .border-blue-500,
+  .border-blue-600,
+  .border-blue-700,
+  .border-sky-500,
+  .border-sky-600,
+  [class*="border-[#075b9f]"]
+) {
+  border-color: #c81e1e !important;
+}
+
+body.tej-christmas-theme :is(
+  .ring-blue-500,
+  .ring-blue-600,
+  .focus\:ring-blue-500:focus,
+  .focus\:border-blue-500:focus,
+  .focus\:border-blue-600:focus
+) {
+  --tw-ring-color: rgba(200, 30, 30, 0.25) !important;
+  border-color: #c81e1e !important;
+}
+
+/* =========================================================
+   TEJ CENTRE MAP (Evergreen & Christmas Red Pins)
 ========================================================= */
 
 .tej-map-marker-wrapper {
@@ -110,10 +276,9 @@ img {
   width: 30px;
   height: 30px;
   border-radius: 999px 999px 999px 0;
-  background: #2563eb;
+  background: #15803d;
   transform: rotate(-45deg);
-  box-shadow:
-    0 8px 18px rgba(37, 99, 235, 0.35);
+  box-shadow: 0 8px 18px rgba(21, 128, 61, 0.35);
 }
 
 .tej-map-marker-dot {
@@ -123,7 +288,7 @@ img {
   width: 10px;
   height: 10px;
   border-radius: 999px;
-  background: white;
+  background: #ffffff;
 }
 
 .tej-map-marker-active {
@@ -131,11 +296,9 @@ img {
 }
 
 .tej-map-marker-active::before {
-  background: #0f172a;
-  box-shadow:
-    0 10px 25px rgba(15, 23, 42, 0.35);
+  background: #c81e1e;
+  box-shadow: 0 10px 25px rgba(200, 30, 30, 0.4);
 }
-
 
 /* =========================================================
    MAP POPUP
@@ -143,8 +306,9 @@ img {
 
 .leaflet-popup-content-wrapper {
   border-radius: 16px !important;
-  box-shadow:
-    0 15px 40px rgba(15, 23, 42, 0.16) !important;
+  background: #ffffff !important;
+  border: 1px solid #bbf7d0 !important;
+  box-shadow: 0 15px 40px rgba(15, 81, 50, 0.16) !important;
 }
 
 .leaflet-popup-content {
@@ -163,21 +327,21 @@ img {
   font-size: 9px;
   font-weight: 900;
   letter-spacing: 0.16em;
-  color: #64748b;
+  color: #15803d;
 }
 
 .tej-map-popup-title {
   margin-top: 5px;
   font-size: 18px;
   font-weight: 900;
-  color: #0f172a;
+  color: #14261c;
 }
 
 .tej-map-popup-address {
   margin-top: 8px;
   font-size: 12px;
   line-height: 1.55;
-  color: #64748b;
+  color: #374151;
 }
 
 .tej-map-popup-button {
@@ -185,17 +349,17 @@ img {
   margin-top: 13px;
   padding: 9px 12px;
   border-radius: 9px;
-  background: #2563eb;
-  color: white !important;
+  background: #c81e1e;
+  color: #ffffff !important;
   text-decoration: none !important;
   font-size: 11px;
   font-weight: 900;
+  transition: background 0.2s ease;
 }
 
 .tej-map-popup-button:hover {
-  background: #1d4ed8;
+  background: #991b1b;
 }
-
 
 /* =========================================================
    LEAFLET CONTROLS
@@ -203,31 +367,32 @@ img {
 
 .leaflet-control-zoom {
   border: 0 !important;
-  box-shadow:
-    0 8px 24px rgba(15, 23, 42, 0.14) !important;
+  box-shadow: 0 8px 24px rgba(15, 81, 50, 0.14) !important;
 }
 
 .leaflet-control-zoom a {
   border: 0 !important;
-  color: #0f172a !important;
+  color: #0f5132 !important;
   font-weight: 800 !important;
 }
 
 .leaflet-control-attribution {
   font-size: 8px !important;
-  background: rgba(255,255,255,0.8) !important;
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: #14261c !important;
 }
+
 /* ==========================================
-   TEJ INSTITUTE ANNOUNCEMENT BAR
+   TEJ INSTITUTE ANNOUNCEMENT BAR (Red, Green & White)
    ========================================== */
 
 .tej-announcement {
   position: relative;
   z-index: 40;
   width: 100%;
-  background: #102d52;
+  background: linear-gradient(90deg, #0f5132 0%, #15803d 50%, #0f5132 100%);
   color: #ffffff;
-  border-bottom: 2px solid #eab84c;
+  border-bottom: 3px solid #c81e1e;
 }
 
 .tej-announcement-inner {
@@ -250,7 +415,7 @@ img {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 1px;
-  color: #f4ca70;
+  color: #ffffff;
 }
 
 .tej-announcement-live-dot {
@@ -258,8 +423,8 @@ img {
   height: 8px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: #f4ca70;
-  box-shadow: 0 0 0 4px rgba(244, 202, 112, 0.14);
+  background: #ff4d4d;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.28);
 }
 
 .tej-announcement-content {
@@ -275,8 +440,8 @@ img {
   flex-shrink: 0;
   padding: 4px 8px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #f4ca70;
+  background: #c81e1e;
+  color: #ffffff;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.6px;
@@ -304,8 +469,8 @@ img {
   gap: 4px;
   padding: 8px 12px;
   border-radius: 5px;
-  background: #f4ca70;
-  color: #102d52;
+  background: #ffffff;
+  color: #c81e1e;
   text-decoration: none;
   font-size: 12px;
   font-weight: 800;
@@ -314,7 +479,7 @@ img {
 }
 
 .tej-announcement-link:hover {
-  background: #ffdc92;
+  background: #fef2f2;
   transform: translateY(-1px);
 }
 
@@ -337,7 +502,7 @@ img {
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 50%;
   background: transparent;
   color: #ffffff;
@@ -348,12 +513,12 @@ img {
 }
 
 .tej-announcement-control:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .tej-announcement-count {
   min-width: 27px;
-  color: rgba(255, 255, 255, 0.8);
+  color: #ffffff;
   font-size: 10px;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -364,7 +529,6 @@ img {
     opacity: 0.35;
     transform: translateY(3px);
   }
-
   to {
     opacity: 1;
     transform: translateY(0);
@@ -377,16 +541,13 @@ img {
     gap: 12px;
     padding: 9px 16px;
   }
-
   .tej-announcement-content {
     justify-content: flex-start;
     gap: 8px;
   }
-
   .tej-announcement-category {
     display: none;
   }
-
   .tej-announcement-actions {
     gap: 8px;
   }
@@ -400,41 +561,33 @@ img {
     flex-wrap: wrap;
     gap: 8px 12px;
   }
-
   .tej-announcement-label {
     font-size: 10px;
     letter-spacing: 0.6px;
   }
-
   .tej-announcement-live-dot {
     width: 7px;
     height: 7px;
   }
-
   .tej-announcement-content {
     flex: 1 1 100%;
     order: 2;
   }
-
   .tej-announcement-message {
     font-size: 12px;
   }
-
   .tej-announcement-actions {
     display: contents;
   }
-
   .tej-announcement-link {
     order: 3;
     padding: 6px 9px;
     font-size: 11px;
   }
-
   .tej-announcement-controls {
     margin-left: auto;
     order: 4;
   }
-
   .tej-announcement-control {
     width: 25px;
     height: 25px;
@@ -442,14 +595,16 @@ img {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tej-announcement-message {
-    animation: none;
-  }
-
+  .tej-announcement-message,
   .tej-announcement-link {
+    animation: none;
     transition: none;
   }
 }
+
+/* =========================================================
+   FORM FIELDS (White Surface, Green Focus, Sharp Text)
+========================================================= */
 
 .field {
   display: block;
@@ -457,19 +612,24 @@ img {
   border: 1px solid #cbd5e1;
   border-radius: 0.75rem;
   padding: 0.85rem 1rem;
-  background: white;
-  color: #0f172a;
+  background: #ffffff;
+  color: #14261c;
   outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.field::placeholder {
+  color: #64748b;
 }
 
 .field:focus {
-  border-color: #1d4ed8;
-  box-shadow: 0 0 0 2px rgb(29 78 216 / 12%);
+  border-color: #15803d;
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.16);
 }
 
 .field:disabled,
 .field:read-only {
   cursor: default;
+  background: #f0fdf4;
+  color: #374151;
 }
-
-
